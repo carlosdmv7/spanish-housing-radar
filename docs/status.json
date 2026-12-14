@@ -1,45 +1,45 @@
 {
   "project": "spanish-housing-radar",
-  "generated_at": "2026-12-07T15:09:37Z",
-  "last_ingest_at": "2026-12-07T15:09:08Z",
-  "rows_in_warehouse": 1541,
+  "generated_at": "2026-12-14T22:26:46Z",
+  "last_ingest_at": "2026-12-14T22:26:06Z",
+  "rows_in_warehouse": 1546,
   "dbt_tests_passed": 173,
   "dbt_tests_warned": 1,
   "dbt_tests_total": 174,
   "last_run_conclusion": "success",
   "scrape_coverage": "full",
   "scrape": {
+    "sale": {
+      "pages_requested": 4,
+      "pages_with_cards": 3,
+      "pages_blocked": 0,
+      "listings": 86,
+      "cards_out_of_area": 4
+    },
     "rent": {
       "pages_requested": 1,
       "pages_with_cards": 1,
       "pages_blocked": 0,
       "listings": 30,
       "cards_out_of_area": 0
-    },
-    "sale": {
-      "pages_requested": 3,
-      "pages_with_cards": 2,
-      "pages_blocked": 0,
-      "listings": 58,
-      "cards_out_of_area": 2
     }
   },
   "scrape_targets": {
-    "valencia:rent": {
+    "horta-nord-camp-turia:sale": {
+      "pages_requested": 3,
+      "pages_with_cards": 2,
+      "pages_blocked": 0,
+      "listings": 56,
+      "cards_out_of_area": 4
+    },
+    "valencia:sale": {
       "pages_requested": 1,
       "pages_with_cards": 1,
       "pages_blocked": 0,
       "listings": 30,
       "cards_out_of_area": 0
     },
-    "horta-nord-camp-turia:sale": {
-      "pages_requested": 2,
-      "pages_with_cards": 1,
-      "pages_blocked": 0,
-      "listings": 28,
-      "cards_out_of_area": 2
-    },
-    "valencia:sale": {
+    "valencia:rent": {
       "pages_requested": 1,
       "pages_with_cards": 1,
       "pages_blocked": 0,
