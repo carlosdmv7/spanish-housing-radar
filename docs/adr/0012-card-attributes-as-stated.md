@@ -37,7 +37,11 @@ by unit tests, not by observed pages.
 `raw_floor`, `raw_floor_text`, `raw_is_exterior`, `raw_has_lift`, `raw_garage`
 (`included` | `optional`), `raw_garage_price_eur`, `raw_garage_text`,
 `raw_previous_price_eur`, `raw_price_drop_pct`, `raw_description`, `raw_tags`
-(`|`-delimited). They flow to `rpt_opportunities` under the same names without
+(`|`-delimited). `raw_details` (added Dec 2026) keeps the whole detail line
+(every `.item-detail` span, `" | "`-joined) and goes to bronze only (`details`):
+the live floor wording (`4ª planta exterior con ascensor`) differed from the
+cached one, and with only the matched pieces stored four weeks of floors could
+not be re-derived. With the raw line a parser fix can repair history. They flow to `rpt_opportunities` under the same names without
 the prefix; the portal's marker becomes `portal_previous_price_eur` /
 `portal_price_drop_pct`, to keep it apart from `price_change_pct`, which is
 measured from our own snapshots.

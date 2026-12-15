@@ -72,6 +72,7 @@ _ADDED_COLUMNS: tuple[tuple[str, str], ...] = (
     ("raw_price_drop_pct",     "DOUBLE"),
     ("raw_description",        "VARCHAR"),
     ("raw_tags",               "VARCHAR"),
+    ("raw_details",            "VARCHAR"),
 )
 
 # CREATE TABLE IF NOT EXISTS is a no-op against a table that already exists, so

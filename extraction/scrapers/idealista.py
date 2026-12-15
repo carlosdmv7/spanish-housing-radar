@@ -160,6 +160,22 @@ class IdealistaScraper(AbstractScraper):
             logger.info("[idealista] Page %d → %d valid cards", page, len(cards))
 
             if not cards:
+                # Zero cards is not "end of results" by itself. A page with no
+                # <article> at all is not a results page (interstitial, error,
+                # consent wall): count it as blocked, as _is_blocked would have.
+                # Articles present but none parsed is a parser drop, logged loud.
+                if "<article" not in html.lower():
+                    self.stats["pages_blocked"] += 1
+                    logger.error(
+                        "[idealista] Page %d has no result cards and no <article> "
+                        "(%d bytes, title=%r) -- treated as blocked",
+                        page, len(html), self._page_title(html),
+                    )
+                else:
+                    logger.warning(
+                        "[idealista] Page %d has %d <article> but no parseable card",
+                        page, html.lower().count("<article"),
+                    )
                 break
 
             self.stats["pages_with_cards"] += 1
@@ -343,6 +359,9 @@ class IdealistaScraper(AbstractScraper):
     # search card and was being thrown away. Variants seen in the cached pages
     # (debug_output/, 30 Madrid sale cards):
     #   "Planta 3ª exterior con ascensor"   floor + orientation + lift, one span
+    #   "4ª planta exterior con ascensor"   the LIVE wording (area search, Dec 2026:
+    #   "1ª planta exterior sin ascensor"    number first), same single span
+    #   "con ascensor"                      lift only, no floor stated
     #   "Planta 7ª interior con ascensor"
     #   "Garaje incluido"                   its own span, first in the row
     #   "Garaje opc. 60.000 €"              optional: NOT included in the price
@@ -361,7 +380,7 @@ class IdealistaScraper(AbstractScraper):
     #   Planta Nª            →  N   (also "Planta -1", "Planta 12")
     #   no floor stated      →  None (houses, or an advertiser who left it blank)
     _FLOOR_SPAN = re.compile(
-        r"^\s*(?:planta\s+-?\d+|bajo\b|entreplanta\b|semi-?\s?s[óo]tano\b|s[óo]tano\b)",
+        r"^\s*(?:planta\s+-?\d+|-?\d+\s*[ªa]?\s+planta\b|bajo\b|entreplanta\b|semi-?\s?s[óo]tano\b|s[óo]tano\b)",
         re.IGNORECASE,
     )
 
@@ -379,7 +398,7 @@ class IdealistaScraper(AbstractScraper):
         if not floor_text:
             return None
         t = floor_text.strip().lower()
-        m = re.match(r"planta\s+(-?\d+)", t)
+        m = re.match(r"planta\s+(-?\d+)", t) or re.match(r"(-?\d+)\s*[ªa]?\s+planta\b", t)
         if m:
             return int(m.group(1))
         if re.match(r"(?:semi-?\s?)?s[óo]tano", t):
@@ -508,6 +527,8 @@ class IdealistaScraper(AbstractScraper):
             "raw_price_drop_pct":     drop_pct,
             "raw_description":        cls._extract_description(card),
             "raw_tags":               cls._extract_tags(card),
+            # The whole detail line, so a parser fix can repair history (ADR-0012).
+            "raw_details":            " | ".join(t for t in details if t) or None,
         }
 
     @staticmethod
@@ -649,6 +670,11 @@ class IdealistaScraper(AbstractScraper):
             path = path.rstrip("/") + f"/pagina-{page}{suffix}"
         params = [p for p in (query, f"ordenado-por={sort}" if sort else "") if p]
         return f"{path}?{'&'.join(params)}" if params else path
+
+    @staticmethod
+    def _page_title(html: str) -> str:
+        m = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
+        return re.sub(r"\s+", " ", m.group(1)).strip()[:120] if m else ""
 
     @staticmethod
     def _is_blocked(html: str) -> bool:
