@@ -54,7 +54,7 @@ SUMMARY_PREFIX = "SCRAPE_SUMMARY "
 
 
 COVERAGE_KEYS = ("pages_requested", "pages_with_cards", "pages_blocked", "listings",
-                 "cards_out_of_area")
+                 "cards_out_of_area", "credits_spent")
 
 
 def summarise_coverage(per_job: list[tuple[str, str, dict[str, int]]]) -> list[dict]:

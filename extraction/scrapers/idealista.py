@@ -135,10 +135,11 @@ class IdealistaScraper(AbstractScraper):
             page_url = self._build_page_url(search_url, page, IDEALISTA_SORT)
             logger.info("[idealista] Fetching page %d → %s", page, page_url)
 
-            self.stats["pages_requested"] += 1
             try:
                 html = self._get_html(page_url)
+                self.stats["pages_requested"] += 1
             except CreditBudgetExhausted as exc:
+                # Raised before the page was requested, so it is not counted.
                 # A clean stop, not a failure: every listing already yielded is
                 # valid and gets loaded. Draining a monthly quota mid-run and
                 # discarding the work would be the worse outcome.
@@ -146,6 +147,7 @@ class IdealistaScraper(AbstractScraper):
                 break
             except Exception as exc:
                 logger.warning("[idealista] Could not fetch page %d: %s", page, exc)
+                self.stats["pages_requested"] += 1
                 self.stats["pages_blocked"] += 1
                 break
 

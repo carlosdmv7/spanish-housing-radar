@@ -446,7 +446,7 @@ class TestCoverageStats:
         list(s._paginate("sale"))
         assert s.stats == {
             "pages_requested": 2, "pages_with_cards": 1, "pages_blocked": 1, "listings": 0,
-            "cards_out_of_area": 0,
+            "cards_out_of_area": 0, "credits_spent": 0,
         }
 
     def test_empty_page_without_articles_counts_as_blocked(self):
