@@ -169,3 +169,17 @@ def test_the_real_entry_point_renders() -> None:
     at = AppTest.from_file(str(REPO_ROOT / "app" / "main.py"), default_timeout=180).run()
     assert not at.exception, [e.value for e in at.exception]
     assert at.title and at.title[0].value == "Spanish Housing Radar"
+
+
+def test_deals_new_filters_render_cleanly() -> None:
+    """Every attribute toggle on at once must filter, not crash."""
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_string(_inside_navigation("app/views/01_opportunities.py"),
+                             default_timeout=180).run()
+    for t in at.toggle:
+        if t.label in {"Has a lift", "Exterior only", "Not ground floor"}:
+            t.set_value(True)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert not [e.value for e in at.error if BROKEN.search(e.value)]

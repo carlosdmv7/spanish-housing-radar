@@ -25,6 +25,7 @@ from components.charts import (
     tier_legend,
 )
 from components.filters import city_picker, load_municipalities
+from components.listing_facts import facts_line, portal_drop_line, short_description
 from components.map_view import listings_map
 from components.provenance import GRAIN_WORDING, OWN_AREA_LEVELS, SCORED_VS, confidence_note
 from config import DEAL_TIER_COLORS, DEAL_TIER_LABELS, PROPERTY_TYPE_LABELS
@@ -89,6 +90,15 @@ with c_more, st.popover("More filters", width="stretch"):
         "Only motivated sellers",
         help="Long on the market, or the price has already been cut.",
     )
+    min_rooms = st.number_input("Minimum rooms", 0, 10, 0, step=1)
+    min_sqm = st.number_input("Minimum m²", 0, 500, 0, step=10)
+    lift_only = st.toggle("Has a lift")
+    exterior_only = st.toggle("Exterior only")
+    not_ground = st.toggle(
+        "Not ground floor",
+        help="Listings that don't state this attribute are hidden while a toggle "
+             "is on, because not stated is not the same as no.",
+    )
 
 # ── Data ──────────────────────────────────────────────────────────────────────
 SQL = (Path(__file__).parent.parent / "queries" / "opportunities.sql").read_text()
@@ -115,6 +125,18 @@ if own_barrio_only:
     df = df[df["benchmark_level"].isin(OWN_AREA_LEVELS)]
 if motivated_only:
     df = df[df["seller_motivation"].isin(["medium", "high"])]
+
+if min_rooms:
+    df = df[df["rooms"] >= min_rooms]
+if min_sqm:
+    df = df[df["size_sqm"] >= min_sqm]
+# Only rows that state the attribute positively pass: NaN comparisons are False.
+if lift_only:
+    df = df[df["has_lift"].eq(True)]
+if exterior_only:
+    df = df[df["is_exterior"].eq(True)]
+if not_ground:
+    df = df[df["floor"] >= 1]
 
 if everything.empty:
     st.info(f"No {'rentals' if op == 'rent' else 'listings'} for this city and type yet.")
@@ -211,6 +233,18 @@ with tab_rank:
         beds = f"{int(pick['rooms'])} bed · " if pd.notna(pick["rooms"]) else ""
         st.markdown(f"### €{pick['price_eur']:,.0f}{per}")
         st.markdown(f"{beds}{pick['size_sqm']:.0f} m² · **{pick['area']}**")
+
+        facts = facts_line(pick.to_dict())
+        if facts:
+            st.markdown(f":material/apartment: {facts}")
+        else:
+            st.caption("Floor, lift and garage: not stated in the listing.")
+        drop = portal_drop_line(pick.to_dict())
+        if drop:
+            st.markdown(f":material/trending_down: {drop}")
+        blurb = short_description(pick.get("description"))
+        if blurb:
+            st.caption(blurb)
 
         k1, k2 = st.columns(2)
         k1.metric("Score", f"{pick['opportunity_score']:.0f}/100")
