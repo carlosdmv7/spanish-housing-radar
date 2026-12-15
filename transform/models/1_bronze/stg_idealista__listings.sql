@@ -80,6 +80,8 @@ cleaned as (
         {{ column_or_null(raw_cols, 'raw_description', 'varchar') }}          as description,
         -- '|'-delimited, e.g. 'Lujo|Villa'
         {{ column_or_null(raw_cols, 'raw_tags', 'varchar') }}                 as tags,
+        -- every .item-detail span, ' | '-joined, verbatim; bronze only (ADR-0012)
+        {{ column_or_null(raw_cols, 'raw_details', 'varchar') }}              as details,
 
         -- Data quality flags (detectar basura antes de silver)
         raw_price_eur is null or raw_price_eur <= 0          as dq_bad_price,

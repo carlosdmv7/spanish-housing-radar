@@ -61,3 +61,11 @@ months later, and the app served its flats as today's deals. It is now measured
 from the warehouse's latest scrape of any city. A paused pipeline still does not
 empty the app, and a city the pipeline no longer visits ages out like any
 listing that stopped being seen, staying in the history.
+
+## Amendment (2026-12-15)
+The screen is per municipality, so the towns around València (ADR-0013) are
+already screened against their own median: no second rule is needed. The
+warn-level test, however, warned from 2026-11-30 on Bétera: 2 of 34 listings
+(a EUR 5.9M flat of 120 m2, a 164 m2 flat at EUR 99k) is 5.9%, over 3%, yet
+two portal typos in a small town are not a parser fault. The test now also
+requires at least 3 implausible listings.

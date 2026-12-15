@@ -65,6 +65,9 @@ class RawListing(BaseModel):
     raw_description: str | None = None
     # '|'-delimited, e.g. "Lujo|Villa".
     raw_tags: str | None = None
+    # Every detail span of the card, " | "-joined, verbatim (ADR-0012): lets a
+    # parser fix re-derive floor etc. for rows already loaded.
+    raw_details: str | None = None
 
     # These attributes are secondary to the listing. A garbled one is a parser
     # problem, not a reason to lose a listing whose price, size and location are
@@ -95,6 +98,7 @@ class RawListing(BaseModel):
 
     @field_validator(
         "raw_floor_text", "raw_garage_text", "raw_description", "raw_tags",
+        "raw_details",
     )
     @classmethod
     def blank_text_is_unknown(cls, v: str | None) -> str | None:

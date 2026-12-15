@@ -309,6 +309,10 @@ class TestFloor:
         ("Semisótano exterior", -1),
         ("Semi-sótano exterior sin ascensor", -1),
         ("Semi sótano", -1),
+        # live wording (area search, 2026-12): number first
+        ("4ª planta exterior con ascensor", 4),
+        ("1ª planta exterior sin ascensor", 1),
+        ("12ª planta interior con ascensor", 12),
     ])
     def test_encoding(self, text, expected):
         floor_text = scraper._floor_text(["3 hab.", "90 m²", text])
@@ -318,6 +322,9 @@ class TestFloor:
     def test_a_house_has_no_floor(self):
         assert scraper._floor_text(["Garaje incluido", "5 hab.", "400 m²"]) is None
         assert scraper._extract_floor(None) is None
+
+    def test_lift_only_span_is_not_a_floor(self):
+        assert scraper._floor_text(["2 hab.", "64 m²", "con ascensor"]) is None
 
     def test_other_spans_are_not_floors(self):
         # "Garaje", rooms and size must never be read as a floor span.
@@ -439,8 +446,23 @@ class TestCoverageStats:
         list(s._paginate("sale"))
         assert s.stats == {
             "pages_requested": 2, "pages_with_cards": 1, "pages_blocked": 1, "listings": 0,
-            "cards_out_of_area": 0,
+            "cards_out_of_area": 0, "credits_spent": 0,
         }
+
+    def test_empty_page_without_articles_counts_as_blocked(self):
+        s = IdealistaScraper(province="valencia", max_pages=3)
+        s._get_html = lambda _url: "<html><title>x</title>" + "a" * 6000 + "</html>"
+        s._polite_sleep = lambda: None
+        list(s._paginate("sale"))
+        assert s.stats["pages_blocked"] == 1
+        assert s.stats["pages_requested"] == 1
+
+    def test_empty_page_with_articles_is_not_blocked(self):
+        s = IdealistaScraper(province="valencia", max_pages=3)
+        s._get_html = lambda _url: "<article>" + "a" * 6000
+        s._polite_sleep = lambda: None
+        list(s._paginate("sale"))
+        assert s.stats["pages_blocked"] == 0
 
     def test_a_page_that_repeats_earlier_cards_stops_the_run(self, monkeypatch):
         """An area search that ignores pagination must not buy page 1 five times."""
@@ -527,3 +549,26 @@ class TestZones:
         s = IdealistaScraper(province="valencia")
         cards = s._parse_search_page(_zone_card("9", "Piso en"), "sale")
         assert cards[0]["raw_municipality"] == "valència"
+
+
+# ── Live area-search cards (captured 2026-12-15, fixtures/) ───────────────────
+
+class TestLiveAreaFixture:
+    def _cards(self):
+        from pathlib import Path
+        html = (Path(__file__).parent / "fixtures" / "area_search_cards_2026-12.html").read_text()
+        return IdealistaScraper(province="horta-nord-camp-turia")._parse_search_page(html, "sale")
+
+    def test_floor_lift_exterior_parsed_from_live_cards(self):
+        cards = self._cards()
+        assert cards
+        floors = [c["raw_floor"] for c in cards if c["raw_floor"] is not None]
+        assert len(floors) >= 3
+        by_text = {c["raw_floor_text"]: c for c in cards if c["raw_floor_text"]}
+        c = by_text["4ª planta exterior con ascensor"]
+        assert (c["raw_floor"], c["raw_is_exterior"], c["raw_has_lift"]) == (4, True, True)
+
+    def test_raw_details_keeps_the_whole_line(self):
+        for c in self._cards():
+            assert c["raw_details"] and "m²" in c["raw_details"]
+        assert any("planta" in c["raw_details"] for c in self._cards())

@@ -85,7 +85,8 @@ class AbstractScraper(ABC):
     @staticmethod
     def _new_stats() -> dict[str, int]:
         """Page-level coverage of the last scrape(); see run_extraction's summary."""
-        return {"pages_requested": 0, "pages_with_cards": 0, "pages_blocked": 0, "listings": 0}
+        return {"pages_requested": 0, "pages_with_cards": 0, "pages_blocked": 0, "listings": 0,
+                "credits_spent": 0}
 
     # ── Public interface ──────────────────────────────────────────────────────
 
@@ -172,6 +173,17 @@ class AbstractScraper(ABC):
             ) from exc
 
         client = ScrapflyClient(key=SCRAPFLY_API_KEY)
+        # The budget is checked BEFORE a page is bought, never after. Checking
+        # after meant the page that crossed the line was paid for and then thrown
+        # away -- which is what cut the area search to 1-2 pages in December 2026,
+        # when its pages started costing 50-75 credits against a 150 budget.
+        if SCRAPFLY_CREDIT_BUDGET and self._credits_spent >= SCRAPFLY_CREDIT_BUDGET:
+            raise CreditBudgetExhausted(
+                f"Spent {self._credits_spent} credits, at or over the "
+                f"SCRAPFLY_CREDIT_BUDGET of {SCRAPFLY_CREDIT_BUDGET}. "
+                "Raise the budget to continue."
+            )
+
         result = client.scrape(
             ScrapeConfig(
                 url=url,
@@ -194,13 +206,7 @@ class AbstractScraper(ABC):
             url, cost if cost is not None else "unknown", self._credits_spent,
         )
 
-        if SCRAPFLY_CREDIT_BUDGET and self._credits_spent >= SCRAPFLY_CREDIT_BUDGET:
-            raise CreditBudgetExhausted(
-                f"Spent {self._credits_spent} credits, at or over the "
-                f"SCRAPFLY_CREDIT_BUDGET of {SCRAPFLY_CREDIT_BUDGET}. "
-                "Raise the budget to continue."
-            )
-
+        self.stats["credits_spent"] = self._credits_spent
         return result.content
 
     @retry(
