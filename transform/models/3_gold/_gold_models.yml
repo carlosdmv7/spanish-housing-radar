@@ -59,6 +59,15 @@ models:
           it cannot be estimated.
       - name: low_confidence_flag
         tests: [not_null]
+      - name: encumbrance
+        description: >
+          What the description says comes with a sale listing: occupied,
+          bare_ownership, auction or tenanted; null when it says nothing (and
+          always for rents). Scored like any other listing but left out of the
+          benchmark (ADR-0014).
+        tests:
+          - accepted_values:
+              values: [occupied, bare_ownership, auction, tenanted]
       - name: ppsqm_z_score
         tests:
           - dbt_utils.accepted_range:
@@ -162,6 +171,11 @@ models:
       # ── Card attributes (ADR-0012) ────────────────────────────────────────
       # As the advertiser states them; NULL = the card does not say, never
       # "no". Shown alongside the score, not part of it.
+      - name: encumbrance
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: [occupied, bare_ownership, auction, tenanted]
       - name: floor
         data_type: integer
         description: >

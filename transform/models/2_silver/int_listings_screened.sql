@@ -53,6 +53,9 @@ select
     c.city_median_ppsqm,
     round(l.price_per_sqm / nullif(c.city_median_ppsqm, 0), 3) as ppsqm_to_city_ratio,
     r.reference_scraped_date,
+    -- What the description says comes with the listing (ADR-0014). Kept on valid
+    -- rows: they are scored, but left out of the benchmark they would drag down.
+    {{ listing_encumbrance('l.description', 'l.operation_type') }} as encumbrance,
     case
         when l.price_per_sqm < c.city_median_ppsqm / {{ ratio }}
           or l.price_per_sqm > c.city_median_ppsqm * {{ ratio }}

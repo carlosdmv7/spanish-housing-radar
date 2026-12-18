@@ -31,7 +31,7 @@ def load_municipalities() -> list[str]:
     return df["municipality"].tolist()
 
 
-def city_picker(cities: list[str], **kwargs) -> str:
+def city_picker(cities: list[str], default: str | None = None, **kwargs) -> str:
     """
     A city selectbox — or nothing, when there is only one city to pick.
 
@@ -42,8 +42,9 @@ def city_picker(cities: list[str], **kwargs) -> str:
     options = sorted(cities) or [DEFAULT_CITY]
     if len(options) == 1:
         return options[0]
+    start = default if default in options else DEFAULT_CITY
     return st.selectbox(
         "City", options,
-        index=options.index(DEFAULT_CITY) if DEFAULT_CITY in options else 0,
+        index=options.index(start) if start in options else 0,
         format_func=str.title, **kwargs,
     )

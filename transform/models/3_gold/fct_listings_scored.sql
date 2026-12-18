@@ -48,6 +48,14 @@ with listings as (
     select * from {{ ref('int_listings_valid') }}
 ),
 
+-- What the benchmark is measured on (ADR-0014). A listing that is occupied, in
+-- bare ownership, at auction or sold with a tenant is cheap for that reason, so
+-- it is still scored below but is not one of the comparables — otherwise it
+-- lowers the median and widens the spread that every neighbour is scored on.
+benchmark_listings as (
+    select * from listings where encumbrance is null
+),
+
 -- ── Benchmark grains ──────────────────────────────────────────────────────────
 -- `neighborhood_is_benchmarkable` gates this grain, and only this grain. Until
 -- now any string sitting in `neighborhood` was a valid grouping key -- including
@@ -66,7 +74,7 @@ nbhd_stats as (
         count(*)                          as n,
         median(price_per_sqm)             as median_ppsqm,
         stddev_pop(price_per_sqm)         as stddev_ppsqm
-    from listings
+    from benchmark_listings
     where neighborhood is not null
       and neighborhood_is_benchmarkable
     group by 1, 2, 3, 4
@@ -78,7 +86,7 @@ district_stats as (
         count(*)                          as n,
         median(price_per_sqm)             as median_ppsqm,
         stddev_pop(price_per_sqm)         as stddev_ppsqm
-    from listings
+    from benchmark_listings
     where district is not null
     group by 1, 2, 3, 4
 ),
@@ -89,7 +97,7 @@ city_stats as (
         count(*)                          as n,
         median(price_per_sqm)             as median_ppsqm,
         stddev_pop(price_per_sqm)         as stddev_ppsqm
-    from listings
+    from benchmark_listings
     group by 1, 2, 3
 ),
 
@@ -107,7 +115,7 @@ barrio_moments as (
         count(*)                          as n,
         avg(price_per_sqm)                as mean_ppsqm,
         var_samp(price_per_sqm)           as var_ppsqm
-    from listings
+    from benchmark_listings
     where neighborhood is not null
       and neighborhood_is_benchmarkable
       and district is not null
@@ -118,7 +126,7 @@ barrio_moments as (
 district_means as (
     select municipality, operation_type, property_type, district,
            avg(price_per_sqm) as mean_ppsqm
-    from listings
+    from benchmark_listings
     where district is not null
     group by 1, 2, 3, 4
 ),
@@ -154,7 +162,7 @@ town_comarcas as (
 
 town_listings as (
     select l.*, c.comarca
-    from listings l
+    from benchmark_listings l
     join town_comarcas c on l.municipality = c.municipality
 ),
 
