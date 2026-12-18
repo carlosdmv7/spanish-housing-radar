@@ -1,4 +1,11 @@
-from components.listing_facts import facts_line, floor_label, portal_drop_line, short_description
+from components.listing_facts import (
+    HIDDEN_ENCUMBRANCES,
+    encumbrance_warning,
+    facts_line,
+    floor_label,
+    portal_drop_line,
+    short_description,
+)
 
 
 def test_nothing_stated_is_none() -> None:
@@ -23,3 +30,14 @@ def test_drop_and_description() -> None:
     assert portal_drop_line({"portal_previous_price_eur": 200000, "portal_price_drop_pct": -5.0})
     assert portal_drop_line({"portal_previous_price_eur": None, "portal_price_drop_pct": None}) is None
     assert len(short_description("palabra " * 100)) <= 201
+
+
+def test_encumbrance_warning() -> None:
+    assert "Auction" in encumbrance_warning({"encumbrance": "auction"})
+    assert encumbrance_warning({"encumbrance": None}) is None
+    assert encumbrance_warning({}) is None
+    assert encumbrance_warning({"encumbrance": float("nan")}) is None
+
+
+def test_every_hidden_encumbrance_has_a_warning() -> None:
+    assert all(encumbrance_warning({"encumbrance": k}) for k in HIDDEN_ENCUMBRANCES)

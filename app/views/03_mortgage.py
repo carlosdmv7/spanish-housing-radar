@@ -74,11 +74,24 @@ try:
 except Exception:
     cities = sorted(facts.index) or ["valència"]
 
+# "What would this flat cost me?" on Deals opens this page with ?price=…&city=….
+# Anything missing or out of range falls back to the defaults below.
+def _price_from_link() -> int | None:
+    try:
+        value = int(st.query_params.get("price", ""))
+    except ValueError:
+        return None
+    return value if 30_000 <= value <= 5_000_000 else None
+
+
+from_link = {"price": _price_from_link(), "city": st.query_params.get("city")}
+
 # ── Inputs: four in a row, the rest one click away ────────────────────────────
 c_city, c_price, c_savings, c_income, c_more = st.columns(
     [1.2, 1.2, 1.2, 1.2, 1], vertical_alignment="bottom")
 with c_city:
-    city = city_picker(cities, help="Sets the transfer tax, which is regional.")
+    city = city_picker(cities, default=from_link["city"],
+                       help="Sets the transfer tax, which is regional.")
     if len(cities) <= 1:
         # No dropdown to hold the answer, so say it: the tax regime is the one
         # thing the city sets on this page.
@@ -87,7 +100,7 @@ with c_price:
     # €180,000 is where València's under-35 transfer-tax cut stops, so the
     # opening example shows the one lever most first-time buyers miss.
     price = st.number_input(
-        "Price (€)", 30_000, 5_000_000, 180_000, 5_000, "%d",
+        "Price (€)", 30_000, 5_000_000, from_link["price"] or 180_000, 5_000, "%d",
         help="€180,000 is the ceiling for València's reduced 6% transfer tax "
              "for buyers under 35.")
 with c_savings:

@@ -183,3 +183,41 @@ def test_deals_new_filters_render_cleanly() -> None:
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     assert not [e.value for e in at.error if BROKEN.search(e.value)]
+
+
+def test_deals_encumbrance_toggle_and_area_filter() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_string(_inside_navigation("app/views/01_opportunities.py"),
+                             default_timeout=180).run()
+    hide = [t for t in at.toggle if t.label.startswith("Hide occupied")]
+    assert hide and hide[0].value is True, "the toggle must exist and default on"
+    assert [m for m in at.multiselect if m.label == "Barrio or town"]
+    hide[0].set_value(False)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert not [e.value for e in at.error if BROKEN.search(e.value)]
+
+
+def test_budget_opens_prefilled_from_the_link() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_string(_inside_navigation("app/views/03_mortgage.py"),
+                             default_timeout=180)
+    at.query_params["price"] = "237000"
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert not [e.value for e in at.error if BROKEN.search(e.value)]
+    assert [n.value for n in at.number_input if n.label == "Price (€)"] == [237000]
+
+
+def test_budget_ignores_an_invalid_link() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_string(_inside_navigation("app/views/03_mortgage.py"),
+                             default_timeout=180)
+    at.query_params["price"] = "abc"
+    at.query_params["city"] = "nowhere"
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert [n.value for n in at.number_input if n.label == "Price (€)"] == [180000]

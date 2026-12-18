@@ -98,6 +98,8 @@ def load_overview(city: str) -> tuple[pd.Series, pd.DataFrame, pd.DataFrame]:
         FROM {RPT}
         WHERE municipality = $city AND operation_type = 'sale'
           AND benchmark_level = 'neighbourhood'
+          -- Cheap because of what comes with it (ADR-0014), not a deal.
+          AND encumbrance IS NULL
         ORDER BY opportunity_score DESC
         LIMIT $n
     """, city=city, n=DEAL_CARDS)

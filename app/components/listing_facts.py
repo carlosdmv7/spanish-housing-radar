@@ -70,3 +70,21 @@ def short_description(text: object, limit: int = 200) -> str | None:
         return None
     s = " ".join(str(text).split())
     return s if len(s) <= limit else s[:limit].rsplit(" ", 1)[0] + "…"
+
+
+# What an encumbrance means for the buyer (ADR-0014). The first three change what
+# you can do with the flat; "tenanted" only changes when you can.
+ENCUMBRANCE_WARNINGS = {
+    "occupied": ":material/warning: Occupied — the price reflects legal risk",
+    "bare_ownership": ":material/warning: Bare ownership — the price reflects "
+                      "that someone else keeps the right to live there",
+    "auction": ":material/gavel: Auction — the price reflects legal risk",
+    "tenanted": ":material/key: Sold with a tenant — not a price for a vacant flat",
+}
+# Hidden by default on Deals; "tenanted" stays visible, since an investor may want it.
+HIDDEN_ENCUMBRANCES = ("occupied", "bare_ownership", "auction")
+
+
+def encumbrance_warning(row: dict) -> str | None:
+    value = row.get("encumbrance")
+    return ENCUMBRANCE_WARNINGS.get(str(value)) if _known(value) else None

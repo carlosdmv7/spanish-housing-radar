@@ -12,6 +12,7 @@ scored it, so a score never appears without the benchmark behind it.
 """
 from pathlib import Path
 import sys
+from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -25,7 +26,13 @@ from components.charts import (
     tier_legend,
 )
 from components.filters import city_picker, load_municipalities
-from components.listing_facts import facts_line, portal_drop_line, short_description
+from components.listing_facts import (
+    HIDDEN_ENCUMBRANCES,
+    encumbrance_warning,
+    facts_line,
+    portal_drop_line,
+    short_description,
+)
 from components.map_view import listings_map
 from components.provenance import GRAIN_WORDING, OWN_AREA_LEVELS, SCORED_VS, confidence_note
 from config import DEAL_TIER_COLORS, DEAL_TIER_LABELS, PROPERTY_TYPE_LABELS
@@ -80,7 +87,8 @@ with c_price:
         "Max price", MAX_PRICE[op],
         format_func=lambda v: "Any" if v is None else f"€{v:,.0f}{per}",
     )
-with c_more, st.popover("More filters", width="stretch"):
+more = c_more.popover("More filters", width="stretch")
+with more:
     min_score = st.slider("Minimum score", 0, 100, 0, step=5)
     own_barrio_only = st.toggle(
         "Only scored mostly on their own barrio or town",
@@ -94,6 +102,12 @@ with c_more, st.popover("More filters", width="stretch"):
     min_sqm = st.number_input("Minimum m²", 0, 500, 0, step=10)
     lift_only = st.toggle("Has a lift")
     exterior_only = st.toggle("Exterior only")
+    hide_encumbered = st.toggle(
+        "Hide occupied, bare-ownership and auction listings",
+        value=True,
+        help="Cheap because of a legal encumbrance, not because they are good "
+             "deals. Left out of every benchmark either way.",
+    )
     not_ground = st.toggle(
         "Not ground floor",
         help="Listings that don't state this attribute are hidden while a toggle "
@@ -123,6 +137,8 @@ if max_price is not None:
 df = df[df["opportunity_score"] >= min_score]
 if own_barrio_only:
     df = df[df["benchmark_level"].isin(OWN_AREA_LEVELS)]
+if hide_encumbered:
+    df = df[~df["encumbrance"].isin(HIDDEN_ENCUMBRANCES)]
 if motivated_only:
     df = df[df["seller_motivation"].isin(["medium", "high"])]
 
@@ -137,6 +153,23 @@ if exterior_only:
     df = df[df["is_exterior"].eq(True)]
 if not_ground:
     df = df[df["floor"] >= 1]
+
+
+def area_label(d: pd.DataFrame) -> pd.Series:
+    """The place a row is filed under: what the table's Barrio column shows."""
+    return (d["neighborhood"].fillna(d["district"])
+            .fillna(d["municipality"]).str.title())
+
+
+# Offered the areas that are in the result so far, so every choice returns rows.
+with more:
+    areas = st.multiselect(
+        "Barrio or town", sorted(area_label(df).unique()),
+        placeholder="All",
+        help="Empty shows every area in the result.",
+    )
+if areas:
+    df = df[area_label(df).isin(areas)]
 
 if everything.empty:
     st.info(f"No {'rentals' if op == 'rent' else 'listings'} for this city and type yet.")
@@ -172,8 +205,7 @@ tab_rank, tab_map, tab_size = st.tabs(
 with tab_rank:
     tiers = list(DEAL_TIER_LABELS.values())
     table = df.reset_index(drop=True).assign(
-        area=lambda d: (d["neighborhood"].fillna(d["district"])
-                        .fillna(d["municipality"]).str.title()),
+        area=area_label,
         # A one-item list, because MultiselectColumn is the one native column that
         # renders a value as a coloured label — which is the whole point here.
         tier=lambda d: d["deal_tier"].map(DEAL_TIER_LABELS).map(lambda t: [t]),
@@ -234,6 +266,10 @@ with tab_rank:
         st.markdown(f"### €{pick['price_eur']:,.0f}{per}")
         st.markdown(f"{beds}{pick['size_sqm']:.0f} m² · **{pick['area']}**")
 
+        warning = encumbrance_warning(pick.to_dict())
+        if warning:
+            st.markdown(f"**{warning}**")
+
         facts = facts_line(pick.to_dict())
         if facts:
             st.markdown(f":material/apartment: {facts}")
@@ -271,6 +307,12 @@ with tab_rank:
             )
         st.link_button("Open the listing", str(pick["url"]),
                        icon=":material/open_in_new:", width="stretch")
+        if op == "sale":
+            st.link_button(
+                "What would this flat cost me?",
+                "budget?" + urlencode({"price": int(pick["price_eur"]),
+                                       "city": str(pick["municipality"])}),
+                icon=":material/calculate:", width="stretch")
 
 with tab_map:
     listings_map(df)

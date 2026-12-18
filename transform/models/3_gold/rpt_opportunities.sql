@@ -31,6 +31,9 @@ select
     s.benchmark_level,
     s.benchmark_comp_count,
     s.low_confidence_flag,
+    -- Occupied / bare ownership / auction / tenanted, from the description
+    -- (ADR-0014). Scored, but not part of the benchmark.
+    s.encumbrance,
 
     -- ── Card attributes (ADR-0012) ───────────────────────────────────────────
     -- As the advertiser states them; NULL = the card does not say. Not part of
