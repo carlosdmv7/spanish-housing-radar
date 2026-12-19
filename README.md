@@ -330,6 +330,7 @@ and the alternatives I rejected and why.
 | [0011](docs/adr/0011-empirical-bayes-barrio-benchmark.md) | **Empirical-Bayes** barrio weight, n / (n + k), with k estimated on every build | Fewer extreme scores, and rents scored against their district, because that is what the data supports |
 | [0012](docs/adr/0012-card-attributes-as-stated.md) | Keep the card's **floor, lift, exterior, garage and price-drop marker**, as the advertiser states them; NULL = unstated | History starts at the next scrape; every earlier snapshot is NULL, and the score does not use them yet |
 | [0013](docs/adr/0013-towns-benchmarked-within-their-comarca.md) | Towns of **l'Horta Nord + Camp de Túria** from one polygon search; each benchmarked against its **comarca**, pulled towards its own median by n / (n + k) | Towns are scoreable from week one; València's scores are unchanged; the area URL is verified on the first scheduled run |
+| [0014](docs/adr/0014-encumbered-listings-out-of-the-benchmark.md) | **Occupied, bare-ownership, auction and tenanted** sale listings are flagged from their description, kept out of every benchmark statistic, still scored, and hidden from Deals by default |
 
 ---
 
@@ -408,14 +409,25 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
 - [x] **Data-trust surface** — freshness strip on Overview and How it works, per-listing score
       provenance (benchmark grain + comparable count shown wherever a score is), a How it works
       page, and `dbt source freshness` gating CI per source table
+- [x] **Card attributes** — floor, lift, exterior, garage and the portal's price drop, kept as the
+      advertiser states them (ADR-0012), shown on Deals with buyer filters
+- [x] **Towns around València** — l'Horta Nord + Camp de Túria from one drawn-area search,
+      benchmarked against their comarca (ADR-0013)
+- [x] **Encumbered listings** — occupied / bare-ownership / auction flagged and kept out of the
+      benchmark (ADR-0014)
+- [x] **Scrape coverage and credits per target** in `docs/status.json`; a credit guard that checks
+      *before* buying a page; a keep-alive that actually wakes the app
+- [ ] **Attribute-adjusted benchmark** (floor, lift, exterior) once enough weeks of attributes exist
 - [ ] Ingest **Fotocasa** (`raw.fotocasa_listings`) — staging + union are ready, only the source feed is missing
 
 ## Known limitations
 
-1. **One city.** València is scraped every week. Seven other cities were scraped once, in June
-   2026; that snapshot stays in the warehouse history but ages out of scoring
-   ([ADR-0009](docs/adr/0009-screen-implausible-and-stale-listings.md)). Within València, about 73% of
-   sale listings are scored mostly on their own barrio; the rest lean on their district or the city.
+1. **Coverage is narrow on purpose.** On the free 1,000-credit month, a search page costs 30–75
+   credits, so each week buys about two pages of l'Horta Nord + Camp de Túria (~60 listings) and one
+   page each of València sale and rent. Most towns hold fewer than 20 listings, so they lean on their
+   comarca (ADR-0013); València's barrio share falls as its pool thins. Seven other cities were
+   scraped once, in June 2026, and have aged out of scoring
+   ([ADR-0009](docs/adr/0009-screen-implausible-and-stale-listings.md)).
 2. **Geocoding is barrio-centroid level** (Valencia, Madrid, Barcelona, Sevilla, Málaga) — listings
    plot at their neighbourhood's centroid, not their exact address (search-card scraping doesn't
    expose per-listing coordinates).
@@ -431,6 +443,11 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
 6. **Household income lags two years.** INE's atlas is the only official income at district grain,
    and its newest year is 2023, so Value check sets today's asking prices against 2023 incomes.
    Its ratios show which way things point, not an exact multiple.
+7. **Encumbrance is read from free text.** The flag catches what the advertiser writes; a listing
+   that hides an occupant or an auction in its photos or a phone call is not caught (ADR-0014).
+8. **Floor was not read from 16-Nov to 15-Dec 2026**: live cards say "4ª planta", the parser knew
+   "Planta 4ª". Those weeks cannot be repaired; the whole detail line is stored since, so the next
+   parser fix can be.
 
 ---
 

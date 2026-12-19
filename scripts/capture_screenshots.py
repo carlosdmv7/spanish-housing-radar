@@ -66,6 +66,15 @@ def main() -> None:
         for url_path, name, settle in PAGES:
             page.goto(f"{args.base_url}/{url_path}", wait_until="networkidle", timeout=90_000)
             time.sleep(settle)  # cover query time + plotly/pydeck painting
+            # A cold MotherDuck connection can outlast the fixed sleep: in Dec 2026
+            # every page was captured mid-"Running load_municipalities()". Poll
+            # the DOM (passively, same session) until no spinner is left.
+            deadline = time.time() + 120
+            while time.time() < deadline and page.locator(
+                '[data-testid="stSpinner"], [data-testid="stStatusWidget"]'
+            ).count():
+                time.sleep(2)
+            time.sleep(2)  # let charts paint after the last spinner
             page.screenshot(path=OUT_DIR / f"{name}.png")
             print(f"captured {name}.png", flush=True)
         browser.close()

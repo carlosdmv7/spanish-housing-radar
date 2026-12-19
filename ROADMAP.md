@@ -42,7 +42,7 @@ Actions, app local), no leyendo código.
 | 0.2 | Capturar de la tarjeta: planta, exterior, ascensor, garaje, rebaja, descripción → raw → bronze → gold | Opus | hecha (#52); revisar `raw_floor_text` tras el scrape del 16-nov |
 | 0.3 | Scrape parcial = aviso visible: páginas pedidas vs obtenidas por operación en `status.json`; alternar qué operación va primero cada semana | Sonnet | hecha (#53); mirar `scrape_coverage` el 16-nov |
 | 0.4 | `_extract_size` lee "1.674 m²" como 1,674 m² (el punto es separador de miles): toda vivienda de más de 999 m² se rechaza | Sonnet | hecha (#53) |
-| 0.5 | "Keep app awake" no despierta nada: recibe un 303 y lo da por bueno. El 13-nov la app estaba dormida; hay que pulsar el botón de despertar (Playwright) o al menos comprobar `api/v2/app/status` | Sonnet | #56 |
+| 0.5 | "Keep app awake" no despierta nada: recibe un 303 y lo da por bueno. El 13-nov la app estaba dormida; hay que pulsar el botón de despertar (Playwright) o al menos comprobar `api/v2/app/status` | Sonnet | hecha (#56) |
 
 ## Estado a 15-dic-2026
 
@@ -56,9 +56,9 @@ Actions, app local), no leyendo código.
 |---|---|---|---|
 | 1.1 | Comparables de verdad: benchmark ajustado por planta/ascensor/exterior/tamaño (regresión hedónica por barrio, en dbt o Python) y ADR | Opus | 0.2 + 3-4 semanas de datos |
 | 1.2 | Ficha del piso: mostrar atributos y por qué puntúa lo que puntúa ("barato, pero bajo sin ascensor") | Sonnet | #56 (planta en la mayoría de filas desde #57) |
-| 1.3 | Filtros de comprador en Deals: habitaciones, m², ascensor, planta, barrios | Sonnet | #56; falta filtro por barrio |
+| 1.3 | Filtros de comprador en Deals: habitaciones, m², ascensor, planta, barrios | Sonnet | hecha (#56, #59: filtro de barrio o pueblo) |
 | 1.4 | Recuperar días en mercado y bajadas: 1 de las 4 páginas semanales en orden de relevancia, o re-visita de los favoritos | Opus | decisión de créditos |
-| 1.5 | Marcar okupa / nuda propiedad / subasta / alquilado con inquilino desde la descripción, sacarlos del benchmark y avisar en la ficha. El 15-dic eran 8 de los "great deals" de venta | Sonnet | pendiente, la siguiente |
+| 1.5 | Marcar okupa / nuda propiedad / subasta / alquilado con inquilino desde la descripción, sacarlos del benchmark y avisar en la ficha. El 15-dic eran 8 de los "great deals" de venta | Sonnet | hecha (#59, ADR-0014): 33 marcados, 14 eran "great deal" |
 
 ## Fase 2 — Uso personal
 
@@ -67,14 +67,14 @@ Actions, app local), no leyendo código.
 | 2.1 | Zona objetivo real (municipios de l'Horta, no solo València): URLs, seed de barrios/municipios, reparto de créditos | Opus | hecha (#55): polígono l'Horta Nord + Camp de Túria + Paterna, benchmark comarca (ADR-0013) |
 | 2.2 | Lista de seguimiento: marcar pisos, notas, estado (visto/visitado/descartado), historial de precio | Sonnet | — |
 | 2.3 | Alerta semanal (email o Telegram) con los pisos nuevos que cumplen tu perfil | Sonnet | 1.3, perfil |
-| 2.4 | Budget con tu caso guardado y enlazado desde cada piso ("este piso: entrada X, cuota Y") | Sonnet | — |
+| 2.4 | Budget con tu caso guardado y enlazado desde cada piso ("este piso: entrada X, cuota Y") | Sonnet | hecha a medias (#59): botón que abre Budget con precio y ciudad; sin caso guardado |
 | 2.5 | Precios de cierre reales: valor tasado del MITMA / notarios por municipio, para estimar el descuento de negociación sobre el precio de oferta | Opus | — |
 
 ## Fase 3 — Portfolio
 
 | # | Tarea | Modelo |
 |---|---|---|
-| 3.1 | README, capturas y caso de estudio del portfolio al día con las fases 0-1 | Sonnet |
+| 3.1 | README, capturas y caso de estudio del portfolio al día con las fases 0-1 | README al día (dic-2026); caso de estudio del portfolio pendiente (otro repo) |
 | 3.2 | Página de salud del pipeline: cobertura por semana, páginas bloqueadas, créditos | Sonnet |
 | 3.3 | Fotocasa como segunda fuente (único punto abierto del roadmap del README) | Opus |
 
