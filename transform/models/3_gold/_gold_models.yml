@@ -176,6 +176,20 @@ models:
         tests:
           - accepted_values:
               values: [occupied, bare_ownership, auction, tenanted]
+      - name: condition
+        data_type: varchar
+        description: >
+          'needs_work' or 'renovated', as the description says; NULL = unsaid.
+          The commonest honest reason a listing is cheap (ADR-0015).
+        tests:
+          - accepted_values:
+              values: [needs_work, renovated]
+      - name: days_since_seen
+        data_type: bigint
+        description: >
+          Days between the last sighting and the warehouse's latest scrape. The
+          app shows listings seen in the last 30 days by default.
+        tests: [not_null]
       - name: floor
         data_type: integer
         description: >

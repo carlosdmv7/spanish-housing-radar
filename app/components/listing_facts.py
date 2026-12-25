@@ -88,3 +88,12 @@ HIDDEN_ENCUMBRANCES = ("occupied", "bare_ownership", "auction")
 def encumbrance_warning(row: dict) -> str | None:
     value = row.get("encumbrance")
     return ENCUMBRANCE_WARNINGS.get(str(value)) if _known(value) else None
+
+
+def condition_line(row: dict) -> str | None:
+    """What the description says about its state (ADR-0015), or None if nothing."""
+    value = row.get("condition")
+    return {
+        "needs_work": ":material/construction: Needs work — likely part of why it is cheap",
+        "renovated": ":material/auto_awesome: Described as renovated or new",
+    }.get(str(value)) if _known(value) else None

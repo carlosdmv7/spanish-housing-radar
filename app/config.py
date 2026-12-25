@@ -149,3 +149,7 @@ DBT_DOCS_URL = "https://carlosdmv7.github.io/spanish-housing-radar/"
 # should show the same mark as carlosdmv7.github.io. Kept in sync by hand — it
 # is 8 KB and changes about once a year.
 PAGE_ICON  = str(Path(__file__).parent / "assets" / "favicon.png")
+
+# A listing the scraper has not seen for longer than this is kept in every
+# benchmark but left out of what the app calls a current deal (ADR-0015).
+RECENT_DAYS = 30

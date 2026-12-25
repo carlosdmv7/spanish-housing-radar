@@ -1,5 +1,6 @@
 from components.listing_facts import (
     HIDDEN_ENCUMBRANCES,
+    condition_line,
     encumbrance_warning,
     facts_line,
     floor_label,
@@ -41,3 +42,9 @@ def test_encumbrance_warning() -> None:
 
 def test_every_hidden_encumbrance_has_a_warning() -> None:
     assert all(encumbrance_warning({"encumbrance": k}) for k in HIDDEN_ENCUMBRANCES)
+
+
+def test_condition_line() -> None:
+    assert "Needs work" in condition_line({"condition": "needs_work"})
+    assert condition_line({"condition": None}) is None
+    assert condition_line({}) is None

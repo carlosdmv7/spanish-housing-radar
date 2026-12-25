@@ -28,6 +28,7 @@ from components.charts import (
 from components.filters import city_picker, load_municipalities
 from components.listing_facts import (
     HIDDEN_ENCUMBRANCES,
+    condition_line,
     encumbrance_warning,
     facts_line,
     portal_drop_line,
@@ -35,7 +36,7 @@ from components.listing_facts import (
 )
 from components.map_view import listings_map
 from components.provenance import GRAIN_WORDING, OWN_AREA_LEVELS, SCORED_VS, confidence_note
-from config import DEAL_TIER_COLORS, DEAL_TIER_LABELS, PROPERTY_TYPE_LABELS
+from config import DEAL_TIER_COLORS, DEAL_TIER_LABELS, PROPERTY_TYPE_LABELS, RECENT_DAYS
 from connection import query
 import pandas as pd
 import streamlit as st
@@ -94,6 +95,10 @@ with more:
         "Only scored mostly on their own barrio or town",
         help="The strongest comparison. Off by default so nothing is hidden.",
     )
+    recent_only = st.toggle(
+        f"Only seen in the last {RECENT_DAYS} days", value=True,
+        help="Older listings may have sold. They still count in the benchmarks.",
+    )
     motivated_only = st.toggle(
         "Only motivated sellers",
         help="Long on the market, or the price has already been cut.",
@@ -139,6 +144,8 @@ if own_barrio_only:
     df = df[df["benchmark_level"].isin(OWN_AREA_LEVELS)]
 if hide_encumbered:
     df = df[~df["encumbrance"].isin(HIDDEN_ENCUMBRANCES)]
+if recent_only:
+    df = df[df["days_since_seen"] <= RECENT_DAYS]
 if motivated_only:
     df = df[df["seller_motivation"].isin(["medium", "high"])]
 
@@ -269,6 +276,10 @@ with tab_rank:
         warning = encumbrance_warning(pick.to_dict())
         if warning:
             st.markdown(f"**{warning}**")
+
+        condition = condition_line(pick.to_dict())
+        if condition:
+            st.markdown(condition)
 
         facts = facts_line(pick.to_dict())
         if facts:

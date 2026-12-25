@@ -24,6 +24,8 @@ SELECT
     benchmark_comp_count,
     low_confidence_flag,
     encumbrance,
+    condition,
+    days_since_seen,
     days_on_market,
     n_price_changes,
     price_change_pct,

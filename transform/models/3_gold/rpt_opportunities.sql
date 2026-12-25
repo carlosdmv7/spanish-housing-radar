@@ -34,6 +34,10 @@ select
     -- Occupied / bare ownership / auction / tenanted, from the description
     -- (ADR-0014). Scored, but not part of the benchmark.
     s.encumbrance,
+    -- needs_work / renovated, from the description, and how long since the
+    -- scraper last saw it (ADR-0015).
+    s.condition,
+    s.days_since_seen,
 
     -- ── Card attributes (ADR-0012) ───────────────────────────────────────────
     -- As the advertiser states them; NULL = the card does not say. Not part of

@@ -223,13 +223,16 @@ def load_set_aside() -> pd.DataFrame | None:
 set_aside = load_set_aside()
 if set_aside is not None:
     implausible = set_aside[set_aside["dq_issue"] == "implausible_price_per_sqm"]
+    not_homes = int((set_aside["dq_issue"] == "not_a_home").sum())
     stale = int((set_aside["dq_issue"] == "not_seen_recently").sum())
     st.markdown("#### What the checks set aside")
     st.markdown(
         f"Before anything is scored, each listing's €/m² is checked against its "
         f"city. **{len(implausible)}** asked under a quarter of, or over four times, "
         f"the typical price — a typo in the price or the size, not a flat — and "
-        f"**{stale}** had not been seen for two months. Both are kept out of every "
+        f"**{stale}** had not been seen for two months. **{not_homes}** said in their "
+        "description that they are a shop, a plot or a whole building, not a home. "
+        "All are kept out of every "
         "benchmark and score. The implausible ones are below, so you can check."
     )
     if not implausible.empty:
@@ -266,9 +269,9 @@ l1.markdown(
 l2.markdown(
     "- **No exact addresses.** Search cards are ~30× cheaper to scrape than detail "
     "pages, so map dots sit at their barrio's centre.\n"
-    "- **One city.** València is scraped every week. Seven other cities were "
-    "scraped once, in June 2026; that snapshot stays in the warehouse's history "
-    "but is too old to score as today's market."
+    "- **One corner of Spain.** València city and the towns of l'Horta Nord and Camp "
+    "de Túria are scraped every week. Seven other cities were scraped once, in "
+    "June 2026, and are too old to score as today's market."
 )
 st.caption(
     f"Decisions behind all of this are written down as [ADRs]({REPO_URL}/tree/main/docs/adr)."
