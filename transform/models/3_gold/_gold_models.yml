@@ -176,6 +176,39 @@ models:
         tests:
           - accepted_values:
               values: [occupied, bare_ownership, auction, tenanted]
+      - name: like_for_like_score
+        data_type: double
+        description: >
+          0–100 against what a home of this size, condition, lift and garage is
+          expected to ask in its area (ADR-0016). Same scale as
+          opportunity_score, which knows only the area.
+        tests:
+          - not_null
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 100}
+      - name: like_for_like_tier
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: [great_deal, good_deal, fair, overpriced, very_overpriced]
+      - name: expected_ppsqm
+        data_type: double
+        description: The area benchmark moved by the home's stated attributes, €/m².
+        tests: [not_null]
+      - name: size_effect
+        data_type: double
+        description: ln share of €/m² explained by the home's size; 0 when unstated.
+      - name: condition_effect
+        data_type: double
+        description: ln share of €/m² explained by the home's condition; 0 when unstated.
+      - name: lift_effect
+        data_type: double
+        description: ln share of €/m² explained by the home's lift; 0 when unstated.
+      - name: garage_effect
+        data_type: double
+        description: ln share of €/m² explained by the home's garage; 0 when unstated.
+      - name: is_attribute_adjusted
+        data_type: boolean
+        description: False for rents and studios, where no effects are fitted.
       - name: condition
         data_type: varchar
         description: >
@@ -369,3 +402,30 @@ models:
           - dbt_utils.accepted_range:
               min_value: 0
               max_value: 500
+
+  - name: rpt_town_profile
+    description: >
+      One row per town the pipeline covers: asking prices, household income,
+      official appraisals, direct train and flood exposure (ADR-0017). Towns with
+      nothing for sale are kept.
+    columns:
+      - name: municipality
+        tests: [unique, not_null]
+      - name: flood_share
+        description: Share of residential land inside PATRICOVA hazard levels 1–6.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 1}
+      - name: rail_minutes
+        description: Median direct ride at the weekday peak from rail_station; null = no direct train.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 120}
+      - name: low_sample_flag
+        description: True when the flat medians rest on fewer than min_listings_for_area_stat flats.
+        tests: [not_null]
+      - name: asking_over_appraised_pct
+        description: Flat asking median over the ministry's appraised €/m², percent.
+        tests:
+          - dbt_utils.accepted_range: {min_value: -60, max_value: 200}
+      - name: years_of_household_income
+        tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 100}

@@ -357,19 +357,81 @@ scored as (
     from with_zscore
 ),
 
+-- ── Like for like: what the home itself explains (ADR-0016) ──────────────────
+-- The benchmark above knows where a listing is and nothing about what it is. The
+-- attribute_effects seed says how much each stated attribute moves ln(€/m²) away
+-- from its area; applied here, they give the €/m² to expect from a home like this
+-- one, there. Effects are centred on the average listing, so an attribute the
+-- advert does not state contributes nothing in either direction.
+effects as (
+    select
+        property_type,
+        max(size_cap_sqm)                                             as size_cap,
+        max(effect)       filter (where feature = 'ln_size')          as b_size,
+        max(feature_mean) filter (where feature = 'ln_size')          as m_size,
+        max(effect)       filter (where feature = 'needs_work')       as b_work,
+        max(feature_mean) filter (where feature = 'needs_work')       as m_work,
+        max(effect)       filter (where feature = 'renovated')        as b_reno,
+        max(feature_mean) filter (where feature = 'renovated')        as m_reno,
+        max(effect)       filter (where feature = 'no_lift')          as b_lift,
+        max(feature_mean) filter (where feature = 'no_lift')          as m_lift,
+        max(effect)       filter (where feature = 'garage_included')  as b_garage,
+        max(feature_mean) filter (where feature = 'garage_included')  as m_garage
+    from {{ ref('attribute_effects') }}
+    group by 1
+),
+
+attribute_parts as (
+    select
+        s.*,
+        coalesce(e.b_size * (ln(least(s.size_sqm, coalesce(e.size_cap, s.size_sqm))) - e.m_size), 0)           as size_effect,
+        case when s.description is not null then
+            coalesce(e.b_work * ((s.condition is not distinct from 'needs_work')::int - e.m_work), 0)
+            + coalesce(e.b_reno * ((s.condition is not distinct from 'renovated')::int - e.m_reno), 0)
+        else 0 end                                                    as condition_effect,
+        case when s.has_lift is not null then
+            coalesce(e.b_lift * ((not s.has_lift)::int - e.m_lift), 0)
+        else 0 end                                                    as lift_effect,
+        case when s.description is not null then
+            coalesce(e.b_garage * ((s.garage is not distinct from 'included')::int - e.m_garage), 0)
+        else 0 end                                                    as garage_effect,
+        (e.property_type is not null)                                 as is_attribute_adjusted
+    from scored s
+    left join effects e
+        on s.property_type = e.property_type and s.operation_type = 'sale'
+),
+
+like_for_like as (
+    select
+        *,
+        -- Capped at ±40%: the fit saw ordinary homes, and a 900 m² estate must
+        -- not have its expected price extrapolated from them.
+        exp(greatest(-0.5, least(0.34,
+            size_effect + condition_effect + lift_effect + garage_effect)))   as attribute_factor
+    from attribute_parts
+),
+
+expected as (
+    select
+        * exclude (attribute_factor),
+        round(attribute_factor, 4)                                    as attribute_factor,
+        round(benchmark_median_ppsqm * attribute_factor, 2)           as expected_ppsqm,
+        -- Same scale as opportunity_score, so the two can be read side by side.
+        round(greatest(0, least(100, 50 - (50.0 / 3.0) * greatest(-3.0, least(3.0,
+            coalesce((price_per_sqm - benchmark_median_ppsqm * attribute_factor)
+                     / nullif(benchmark_stddev_ppsqm * attribute_factor, 0), 0)
+        )))), 1)                                                      as like_for_like_score
+    from like_for_like
+),
+
 final as (
     select
         *,
+        {{ deal_tier('like_for_like_score') }} as like_for_like_tier,
         -- keep the neighbourhood-median column name the app already consumes
         benchmark_median_ppsqm as neighborhood_median_ppsqm,
-        case
-            when opportunity_score >= 75 then 'great_deal'
-            when opportunity_score >= 55 then 'good_deal'
-            when opportunity_score >= 45 then 'fair'
-            when opportunity_score >= 25 then 'overpriced'
-            else 'very_overpriced'
-        end as deal_tier
-    from scored
+        {{ deal_tier('opportunity_score') }} as deal_tier
+    from expected
 )
 
 select * from final
