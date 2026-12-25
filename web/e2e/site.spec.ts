@@ -108,6 +108,35 @@ test("going back from a home returns to the same search", async ({ page }) => {
   await expect(card(page)).toHaveCount(6);
 });
 
+test("a similar home replaces the one on screen, and the way back is still the list", async ({ page }) => {
+  await page.goto("es/?max=200000");
+  await card(page).first().getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("150.000");
+  await page.locator(".rows a").first().click();
+  await expect(page.getByRole("heading", { level: 1 })).not.toContainText("150.000");
+  const id = new URL(page.url()).searchParams.get("id")!;
+  await expect(page.getByRole("heading", { level: 1 }))
+    .toContainText(LISTINGS.find((l) => l.id === id)!.price.toLocaleString("es-ES"));
+  await page.getByRole("link", { name: "Volver a viviendas" }).click();
+  await expect(page).toHaveURL(/\/es\/\?max=200000/);
+});
+
+test("a shared link goes back to the list, not to the site it came from", async ({ page }) => {
+  await page.goto("about:blank");
+  await page.goto("es/flat/?id=1000");
+  await page.getByRole("link", { name: "Volver a viviendas" }).click();
+  await expect(page).toHaveURL(/\/es\/$/);
+  await expect(card(page).first()).toBeVisible();
+});
+
+test("the Homes tab clears the filters it clears from the address", async ({ page }) => {
+  await page.goto("es/?max=200000");
+  await expect(page.locator(".bar strong")).toHaveText("6 viviendas");
+  await page.getByRole("link", { name: "Viviendas", exact: true }).click();
+  await expect(page).toHaveURL(/\/es\/$/);
+  await expect(page.locator(".bar strong")).toHaveText("31 viviendas");
+});
+
 test("a link to a home that is gone says so", async ({ page }) => {
   await page.goto("en/flat/?id=nope");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("This home is no longer in the data");

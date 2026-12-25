@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { placeName, type Format } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
+import { useQuery } from "@/lib/nav";
 import { quantileColour, RAMP } from "@/lib/scale";
 import type { District, SiteData, Town } from "@/lib/types";
 import type { Paint } from "./AreaMap";
@@ -80,25 +81,31 @@ function show(m: Metric, v: number | undefined, t: Dict, f: Format): string {
   }
 }
 
+interface View { kind: Kind; metric: Metric; picked: string[] }
+
+function read(search: string): View {
+  const p = new URLSearchParams(search);
+  const kind: Kind = p.get("v") === "districts" ? "districts" : "towns";
+  const m = p.get("m") as Metric;
+  return { kind, metric: METRICS[kind].includes(m) ? m : "price", picked: p.getAll("t").slice(0, MAX) };
+}
+
 export function Areas() {
   return <WithData>{(d) => <Compare data={d} />}</WithData>;
 }
 
 function Compare({ data }: { data: SiteData }) {
   const { lang, t, f } = useLang();
-  const [{ kind, metric, picked }, set] = useState(() => {
-    const p = new URLSearchParams(location.search);
-    const k: Kind = p.get("v") === "districts" ? "districts" : "towns";
-    const m = p.get("m") as Metric;
-    return { kind: k, metric: METRICS[k].includes(m) ? m : "price", picked: p.getAll("t").slice(0, MAX) };
-  });
-  useEffect(() => {
+  const [query, setQuery] = useQuery();
+  const { kind, metric, picked } = useMemo(() => read(query), [query]);
+  const set = useCallback((change: (old: View) => View) => {
+    const next = change(read(location.search));
     const p = new URLSearchParams();
-    if (kind !== "towns") p.set("v", kind);
-    if (metric !== "price") p.set("m", metric);
-    for (const x of picked) p.append("t", x);
-    history.replaceState(history.state, "", location.pathname + (p.size ? `?${p}` : ""));
-  }, [kind, metric, picked]);
+    if (next.kind !== "towns") p.set("v", next.kind);
+    if (next.metric !== "price") p.set("m", next.metric);
+    for (const x of next.picked) p.append("t", x);
+    setQuery(p.size ? `?${p}` : "");
+  }, [setQuery]);
 
   const rows = useMemo(() => {
     const all = kind === "towns" ? data.towns.map((x) => townRow(x, t, f)) : data.districts.map((x) => districtRow(x, t, f));
@@ -116,7 +123,7 @@ function Compare({ data }: { data: SiteData }) {
 
   const pick = useCallback((id: string) => set((s) => ({
     ...s, picked: s.picked.includes(id) ? s.picked.filter((x) => x !== id) : [...s.picked, id].slice(-MAX),
-  })), []);
+  })), [set]);
   const chosen = picked.flatMap((id) => rows.find((r) => r.id === id)
     ?? (kind === "towns" ? data.towns.filter((x) => x.municipality === id).map((x) => townRow(x, t, f)) : []));
   const { market } = data.meta;
@@ -139,7 +146,7 @@ function Compare({ data }: { data: SiteData }) {
       <div className="controls">
         <div className="seg" role="group">
           {(["towns", "districts"] as const).map((k) => (
-            <button key={k} aria-pressed={kind === k} onClick={() => set({ kind: k, metric: "price", picked: [] })}>{t.areas[k]}</button>
+            <button key={k} aria-pressed={kind === k} onClick={() => set(() => ({ kind: k, metric: "price", picked: [] }))}>{t.areas[k]}</button>
           ))}
         </div>
         <div className="seg wrap" role="group" aria-label={t.areas.colourBy}>

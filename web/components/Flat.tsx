@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { costOfBuying, DEFAULT_PLAN, type BuyingPlan } from "@/lib/finance";
 import { daysBetween, RECENT_DAYS } from "@/lib/filters";
 import { placeName } from "@/lib/format";
+import { list } from "@/lib/nav";
 import type { Listing, SiteData } from "@/lib/types";
 import { useSaved } from "@/lib/saved";
 import { comparables, expectedPrice, peers, rentEstimate, steps, tooCheap } from "@/lib/verdict";
@@ -20,18 +22,22 @@ export function Flat() {
 
 function Detail({ data }: { data: SiteData }) {
   const { lang, t } = useLang();
-  const id = new URLSearchParams(location.search).get("id");
+  // Not location.search: "similar homes" links change ?id= without leaving the page,
+  // and the address only updates after the render.
+  const id = useSearchParams().get("id");
   const home = data.listings.find((l) => l.id === id);
-  // Links inside the page change ?id= without leaving it.
-  useEffect(() => { scrollTo(0, 0); }, [id]);
+  // Straight from the list, the browser's own "back" also restores the scroll. After
+  // moving on to a similar home, or from a shared link, go to the list by address.
+  const [first] = useState({ id, fromList: list.justLeft });
+  useEffect(() => { list.justLeft = false; }, []);
+  const canGoBack = first.fromList && first.id === id;
   useEffect(() => {
     if (home) document.title = `${where(home)} · ${t.title}`;
   }, [home, t]);
   return (
     <div className="page flat">
-      <Link className="link back" href={`/${lang}/`} onClick={(e) => {
-        // Going back keeps the filters and the scroll position.
-        if (document.referrer.includes(location.host) || history.length > 1) { e.preventDefault(); history.back(); }
+      <Link className="link back" href={`/${lang}/${list.search}`} onClick={(e) => {
+        if (canGoBack) { e.preventDefault(); history.back(); }
       }}><Icon name="back" /> {t.flat.back}</Link>
       {home ? <Body l={home} data={data} key={home.id} />
         : <div className="state"><h1>{t.flat.missing}</h1><p>{t.flat.missingHint}</p></div>}
@@ -87,7 +93,7 @@ function Body({ l, data }: { l: Listing; data: SiteData }) {
       <div className="cols">
         <section className="panel">
           <h2>{t.flat.why}</h2>
-          <p>{l.adjusted ? t.flat.whyLead(scope) : t.flat.notAdjusted}</p>
+          <p>{l.adjusted ? t.flat.whyLead : t.flat.notAdjusted}</p>
           <table className="steps"><tbody>
             <tr><th scope="row">{t.flat.areaPrice(scope, l.comps)}</th><td>{f.ppsqm(l.area_ppsqm, rent)}</td></tr>
             {l.adjusted && steps(l).map((s) => (

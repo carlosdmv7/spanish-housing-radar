@@ -95,6 +95,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # dbt replaces gold tables before it tests them, so after a failed run the
+      # warehouse may hold data that did not pass. Keep the published site instead.
+      - name: Stop if the last pipeline run failed
+        run: |
+          if [ "$(jq -r .last_run_conclusion docs/status.json)" != "success" ]; then
+            echo "::error::The last pipeline run failed; not publishing its data."
+            exit 1
+          fi
+
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true

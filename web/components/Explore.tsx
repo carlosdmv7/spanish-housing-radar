@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DEFAULTS, parse, search, serialise, SORTS, type Filters, type Sort } from "@/lib/filters";
+import { list, useQuery } from "@/lib/nav";
 import type { HomeType, SiteData } from "@/lib/types";
 import { quantileColour } from "@/lib/scale";
 import type { Paint } from "./AreaMap";
@@ -20,13 +21,14 @@ export function Explore() {
   return <WithData>{(d) => <Homes data={d} />}</WithData>;
 }
 
-/** The address bar holds the filters; the map only loads once it is on screen. */
+/** The address bar is the only copy of the filters, so no link can disagree with it. */
 function Homes({ data }: { data: SiteData }) {
   const { t, f } = useLang();
-  const [filters, setFilters] = useState<Filters>(() => parse(location.search));
+  const [query, setQuery] = useQuery();
+  const filters = useMemo(() => parse(query), [query]);
   const [view, setView] = useState<"list" | "map">("list");
   const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState(PAGE);
+  const [shown, setShown] = useState(() => (list.search === serialise(filters) && list.shown) || PAGE);
   const [wide, setWide] = useState(false);
 
   useEffect(() => {
@@ -37,13 +39,16 @@ function Homes({ data }: { data: SiteData }) {
     return () => q.removeEventListener("change", on);
   }, []);
 
+  // Read the address at the moment of the click: two quick changes both count.
   const change = useCallback((patch: Partial<Filters>) => {
-    setFilters((old) => ({ ...old, ...patch }));
+    setQuery(serialise({ ...parse(location.search), ...patch }));
     setShown(PAGE);
-  }, []);
+  }, [setQuery]);
   useEffect(() => {
-    history.replaceState(history.state, "", location.pathname + serialise(filters));
-  }, [filters]);
+    list.search = serialise(filters);
+    list.shown = shown;
+  }, [filters, shown]);
+  useEffect(() => () => { list.justLeft = true; }, []);
 
   const { homes, results } = useMemo(
     () => search(data.listings, filters, data.meta.last_seen), [data, filters]);
@@ -58,14 +63,11 @@ function Homes({ data }: { data: SiteData }) {
   }, [homes, t]);
 
   const pick = useCallback((area: string) => {
-    setFilters((old) => {
-      const on = old.areas.some((a) => a === area);
-      // Picking a barrio while the whole city is on narrows to that barrio.
-      const rest = old.areas.filter((a) => a !== area && !(area.startsWith("valència/") && a === "valència"));
-      return { ...old, areas: on ? rest : [...rest, area] };
-    });
-    setShown(PAGE);
-  }, []);
+    const { areas } = parse(location.search);
+    // Picking a barrio while the whole city is on narrows to that barrio.
+    const rest = areas.filter((a) => a !== area && !(area.startsWith("valència/") && a === "valència"));
+    change({ areas: areas.includes(area) ? rest : [...rest, area] });
+  }, [change]);
 
   const extra = [filters.minSqm, filters.type, filters.lift, filters.ready, filters.older].filter(Boolean).length;
   const dirty = serialise({ ...filters, sort: "value", op: "sale" }) !== "";
