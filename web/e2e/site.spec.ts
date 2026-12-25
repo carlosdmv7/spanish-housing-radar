@@ -1,0 +1,155 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { Listing, Meta, Town } from "../lib/types";
+
+/** Invented homes: real adverts never enter the repo. */
+const home = (i: number, over: Partial<Listing> = {}): Listing => ({
+  id: String(1000 + i), area: "paterna", town: "paterna", comarca: "horta nord",
+  url: `https://example.test/${i}`, op: "sale", type: "apartment", price: 150_000 + i * 10_000,
+  sqm: 90, rooms: 3, floor: 2, lift: true, ppsqm: Math.round((150_000 + i * 10_000) / 90),
+  area_ppsqm: 2400, expected_ppsqm: 2500, size_effect: 0.041, level: "municipality", comps: 20,
+  adjusted: true, score: 80 - i, tier: i < 5 ? "great_deal" : "fair", area_score: 60,
+  first_seen: "2026-12-14", last_seen: "2026-12-21", ...over,
+});
+const LISTINGS = [
+  ...Array.from({ length: 30 }, (_, i) => home(i)),
+  home(40, { area: "valència/russafa", town: "valència", barrio: "russafa", district: "l'eixample", level: "neighbourhood" }),
+  home(41, { op: "rent", price: 900, ppsqm: 10, area_ppsqm: 12, expected_ppsqm: 12, adjusted: undefined }),
+  home(42, { encumbrance: "occupied", price: 40_000 }),
+  home(43, { last_seen: "2026-11-01", price: 41_000 }),
+];
+const town = (municipality: string, over: Partial<Town> = {}): Town => ({
+  municipality, lat: 39.5, lon: -0.44, km_to_valencia: 6.8, flood_share: 0.032, flood_share_severe: 0.03,
+  rail_station: "Centre", rail_minutes: 17, rail_per_hour: 5, sale_listings: 30, sale_listings_recent: 20,
+  flats: 25, flat_median_ppsqm: 2457, flat_median_price_eur: 239_950, houses: 0, low_sample_flag: false,
+  income_year: 2024, net_income_per_household: 40_918, years_of_household_income: 5.9, ...over,
+});
+const META: Meta = {
+  generated_at: "2026-12-25T10:00:00Z", last_seen: "2026-12-21", listings: LISTINGS.length,
+  screened: { not_a_home: 9 }, market: { latest_period: "2026-09-30", hpi_yoy_second_hand: 12.9 },
+  effects: [
+    { property_type: "apartment", feature: "ln_size", effect: -0.33, listings: 400, listings_with_feature: 400, cv_r2: 0.25, fitted_on: "2026-12-25" },
+    { property_type: "house", feature: "ln_size", effect: -0.2, listings: 200, listings_with_feature: 200, cv_r2: 0.16, fitted_on: "2026-12-25" },
+  ],
+};
+const square = (x: number) => ({ type: "Polygon", coordinates: [[[x, 39.5], [x + 0.05, 39.5], [x + 0.05, 39.55], [x, 39.55], [x, 39.5]]] });
+const shapes = (key: string, names: string[]) => ({
+  type: "FeatureCollection",
+  features: names.map((n, i) => ({ type: "Feature", properties: { [key]: n }, geometry: square(-0.5 + i * 0.06) })),
+});
+const FILES: Record<string, unknown> = {
+  "listings.json": LISTINGS, "meta.json": META,
+  "areas.json": { towns: [town("paterna"), town("bétera", { rail_minutes: undefined, flat_median_ppsqm: 1644 }), town("valència")], districts: [] },
+  "towns.geojson": shapes("municipality", ["paterna", "bétera", "valència"]),
+  "barrios.geojson": shapes("name", ["russafa"]),
+};
+
+let errors: string[];
+test.beforeEach(async ({ page }) => {
+  errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/openfreemap|ERR_FAILED/.test(m.text() + m.location().url)) errors.push(m.text()); });
+  await page.route("**/data/*", (r) => r.fulfill({ json: FILES[new URL(r.request().url()).pathname.split("/").at(-1)!] }));
+  // The basemap is someone else's server: the site must work without it.
+  await page.route("https://tiles.openfreemap.org/**", (r) => r.abort());
+});
+test.afterEach(async ({ page }) => {
+  expect(errors).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+const card = (page: Page) => page.locator(".card");
+
+test("filters narrow the list, live in the address and survive a reload", async ({ page }) => {
+  await page.goto("es/");
+  await expect(page.locator(".bar strong")).toHaveText("31 viviendas");
+  await page.getByLabel("Precio máximo").selectOption("200000");
+  await expect(page.locator(".bar strong")).toHaveText("6 viviendas");
+  await expect(page).toHaveURL(/max=200000/);
+  await page.reload();
+  await expect(card(page)).toHaveCount(6);
+  await page.getByRole("link", { name: "English" }).click();
+  await expect(page).toHaveURL(/\/en\/\?max=200000/);
+  await expect(page.locator(".bar strong")).toHaveText("6 homes");
+});
+
+test("a place can be picked by name and removed again", async ({ page }) => {
+  await page.goto("es/");
+  await page.getByRole("button", { name: /Dónde/ }).click();
+  await page.getByRole("searchbox").fill("russ");
+  await page.getByRole("checkbox", { name: /Russafa/ }).check();
+  await page.getByRole("button", { name: "OK" }).click();
+  await expect(card(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Russafa", exact: true }).click();
+  await expect(page.locator(".bar strong")).toHaveText("31 viviendas");
+});
+
+test("a home explains its price, can be saved and keeps its notes", async ({ page }) => {
+  await page.goto("es/");
+  await card(page).first().getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("150.000");
+  await expect(page.locator(".steps")).toContainText("Medir 90 m²");
+  await expect(page.locator(".costs")).toContainText("45.700");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await page.getByLabel("Notas").fill("Mucha luz");
+  await page.getByLabel("Estado").selectOption("visited");
+  await page.getByRole("link", { name: /Guardadas/ }).click();
+  await page.reload();
+  await expect(card(page)).toHaveCount(1);
+  await expect(page.getByLabel("Notas")).toHaveValue("Mucha luz");
+  await expect(page.getByLabel("Estado")).toHaveValue("visited");
+});
+
+test("going back from a home returns to the same search", async ({ page }) => {
+  await page.goto("es/?max=200000");
+  await card(page).first().getByRole("link").click();
+  await page.getByRole("link", { name: "Volver a viviendas" }).click();
+  await expect(page).toHaveURL(/\/es\/\?max=200000/);
+  await expect(card(page)).toHaveCount(6);
+});
+
+test("a link to a home that is gone says so", async ({ page }) => {
+  await page.goto("en/flat/?id=nope");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This home is no longer in the data");
+});
+
+test("towns can be compared and lead to their homes", async ({ page }) => {
+  await page.goto("es/areas/");
+  await page.getByRole("button", { name: "Tren", exact: true }).click();
+  await expect(page.locator(".ranking")).toContainText("sin tren directo");
+  await page.locator(".ranking button", { hasText: "Paterna" }).click();
+  await page.locator(".ranking button", { hasText: "Bétera" }).click();
+  await expect(page.locator(".compare thead th")).toHaveCount(2);
+  await expect(page).toHaveURL(/m=train&t=paterna&t=b%C3%A9tera/);
+  await page.locator(".compare").getByRole("link").first().click();
+  await expect(page.locator(".bar strong")).toHaveText("30 viviendas");
+});
+
+test("the map draws without the basemap and picks an area", async ({ page, isMobile }) => {
+  await page.goto("es/");
+  if (isMobile) await page.getByRole("button", { name: "Mapa" }).click();
+  const canvas = page.locator(".map canvas");
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  // Paterna's square sits around −0.475, 39.525: sweep its row until a click lands.
+  await expect(async () => {
+    for (let i = 2; i <= 8; i++) {
+      await page.mouse.click(box.x + (box.width * i) / 10, box.y + box.height * 0.54);
+      if (/in=/.test(page.url())) return;
+    }
+    throw new Error("no area picked yet");
+  }).toPass({ timeout: 15_000 });
+});
+
+test("how it works shows the measured effects", async ({ page }) => {
+  await page.goto("en/how/");
+  await expect(page.locator("table")).toContainText("−3%");
+});
+
+test("the front door opens in the visitor's language", async ({ page, browser, baseURL }) => {
+  await page.goto("./");
+  await expect(page).toHaveURL(/\/es\/$/);
+  const other = await browser.newPage({ locale: "en-GB", baseURL });
+  await other.goto("./");
+  await expect(other).toHaveURL(/\/en\/$/);
+  await other.close();
+});

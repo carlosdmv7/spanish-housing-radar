@@ -1,0 +1,107 @@
+import { describe, expect, test } from "vitest";
+import cases from "./finance.cases.json";
+import { costOfBuying } from "./finance";
+import { DEFAULTS, parse, search, serialise } from "./filters";
+import { formatters, placeName } from "./format";
+import { decode } from "./saved";
+import { quantileColour, RAMP } from "./scale";
+import type { Listing } from "./types";
+import { comparables, gap, rentEstimate, steps } from "./verdict";
+
+const home = (over: Partial<Listing> = {}): Listing => ({
+  id: "1", area: "valència/russafa", url: "https://example.test/1", town: "valència",
+  district: "l'eixample", barrio: "russafa", op: "sale", type: "apartment", price: 270_000, sqm: 90,
+  rooms: 3, ppsqm: 3000, area_ppsqm: 3400, expected_ppsqm: 3400, level: "neighbourhood", comps: 20,
+  adjusted: true, score: 60, tier: "good_deal", area_score: 60, last_seen: "2026-12-21", ...over,
+});
+const TODAY = "2026-12-21";
+
+test.each(cases)("buying costs match the Python app: $price at $rate%, young=$young", ({ expect: want, ...plan }) => {
+  const got = costOfBuying(plan.price, plan);
+  expect(got.taxRate).toBe(want.taxRate);
+  for (const k of ["tax", "fees", "cash", "monthly"] as const) expect(got[k]).toBeCloseTo(want[k], 1);
+});
+
+describe("filters", () => {
+  test("survive a round trip through the address bar", () => {
+    const f = { ...DEFAULTS, op: "rent" as const, areas: ["valència/russafa", "l'eliana"], maxPrice: 900,
+                minRooms: 2, minSqm: 60, type: "house" as const, lift: true, ready: true, older: true, sort: "price" as const };
+    expect(parse(serialise(f))).toEqual(f);
+    expect(serialise(DEFAULTS)).toBe("");
+  });
+  test("ignore nonsense in a hand-edited link", () => {
+    expect(parse("?op=steal&max=abc&rooms=-3&type=castle&sort=luck")).toEqual(DEFAULTS);
+  });
+  test("hide occupied homes and stale adverts by default", () => {
+    const all = [home(), home({ id: "2", encumbrance: "occupied" }), home({ id: "3", last_seen: "2026-11-01" })];
+    expect(search(all, DEFAULTS, TODAY).results.map((l) => l.id)).toEqual(["1"]);
+    expect(search(all, { ...DEFAULTS, older: true }, TODAY).results.map((l) => l.id)).toEqual(["1", "3"]);
+  });
+  test("a town covers its barrios, a barrio only itself", () => {
+    const all = [home(), home({ id: "2", area: "valència/benimaclet" }), home({ id: "3", area: "paterna", town: "paterna" })];
+    const ids = (areas: string[]) => search(all, { ...DEFAULTS, areas }, TODAY).results.map((l) => l.id);
+    expect(ids(["valència"])).toEqual(["1", "2"]);
+    expect(ids(["valència/russafa", "paterna"])).toEqual(["1", "3"]);
+    // The map still counts homes in the areas not chosen.
+    expect(search(all, { ...DEFAULTS, areas: ["paterna"] }, TODAY).homes).toHaveLength(3);
+  });
+  test("weak verdicts never lead the list, however good they look", () => {
+    const all = [
+      home({ id: "few", score: 99, few_comps: true }), home({ id: "tenant", score: 98, encumbrance: "tenanted" }),
+      home({ id: "studio", score: 97, type: "other", adjusted: undefined }), home({ id: "solid", score: 70 }),
+    ];
+    expect(search(all, DEFAULTS, TODAY).results[0]!.id).toBe("solid");
+  });
+});
+
+describe("verdict", () => {
+  test("the steps add up to the expected price", () => {
+    const l = home({ size_effect: 0.05, lift_effect: -0.1, garage_effect: 0.09, expected_ppsqm: 3400 * Math.exp(0.04) });
+    const total = l.area_ppsqm + steps(l).reduce((a, s) => a + s.eur, 0);
+    expect(total).toBeCloseTo(l.expected_ppsqm, 6);
+    expect(steps(l).map((s) => s.key)).toEqual(["size", "lift", "garage"]);
+  });
+  test("a capped adjustment is shown as its own step", () => {
+    const l = home({ size_effect: -0.8, expected_ppsqm: 3400 * Math.exp(-0.5) });
+    expect(steps(l).at(-1)!.key).toBe("rest");
+    expect(l.area_ppsqm + steps(l).reduce((a, s) => a + s.eur, 0)).toBeCloseTo(l.expected_ppsqm, 6);
+  });
+  test("gap is negative when the home asks less", () => {
+    expect(gap(home({ ppsqm: 3000, expected_ppsqm: 4000 }))).toBeCloseTo(-0.25);
+  });
+  test("comparables stay in the comparison area and near in size", () => {
+    const all = [home(), home({ id: "near", sqm: 95 }), home({ id: "big", sqm: 200 }),
+                 home({ id: "other barrio", barrio: "benimaclet" }), home({ id: "rent", op: "rent" })];
+    expect(comparables(home(), all).map((l) => l.id)).toEqual(["near"]);
+  });
+  test("no rent figure without enough rentals", () => {
+    const rents = Array.from({ length: 7 }, (_, i) => home({ id: `r${i}`, op: "rent", ppsqm: 15 }));
+    expect(rentEstimate(home(), rents)).toBeUndefined();
+    expect(rentEstimate(home(), [...rents, home({ id: "r8", op: "rent", ppsqm: 15 })])!.monthly).toBe(1350);
+  });
+});
+
+test("place names keep Valencian articles and elisions", () => {
+  expect(placeName("la pobla de vallbona")).toBe("La Pobla de Vallbona");
+  expect(placeName("l'eliana")).toBe("L'Eliana");
+  expect(placeName("platja de l'arenal")).toBe("Platja de l'Arenal");
+});
+
+test("money reads the way each language writes it", () => {
+  expect(formatters("es").eur(1234567).replace(/\s/g, " ")).toBe("1.234.567 €");
+  expect(formatters("en").eur(9500)).toBe("€9,500");
+  expect(formatters("en").signedEur(-120)).toBe("−€120");
+});
+
+test("colour ranks values and survives one extreme", () => {
+  const c = quantileColour([1, 2, 3, 4, 1000]);
+  expect(c(1)).toBe(RAMP[0]);
+  expect(c(1000)).toBe(RAMP.at(-1));
+  expect(c(3)).toBe(RAMP[2]);
+});
+
+test("a corrupt watchlist reads as empty instead of breaking the page", () => {
+  expect(decode("{oops")).toEqual({});
+  expect(decode("[1,2]")).toEqual({});
+  expect(decode(null)).toEqual({});
+});
