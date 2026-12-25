@@ -70,6 +70,10 @@ ingest-ine-dry: ## Dry-run the INE feed — fetch + validate, no MotherDuck writ
 # Annual data, so this is not part of the scheduled pipeline and is run by hand
 # when INE publishes a new reference year. It had no target at all, which meant
 # the only way to load it was to remember the module path.
+.PHONY: ingest-appraisals
+ingest-appraisals: ## Fetch the ministry's appraisal values → raw.mivau_appraisals (free, quarterly)
+	$(PYTHON) -m extraction.run_appraisals
+
 .PHONY: ingest-ine-income
 ingest-ine-income: ## Fetch INE district household income → raw.ine_income (free, annual)
 	$(PYTHON) -m extraction.run_ine_income

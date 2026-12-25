@@ -14,6 +14,7 @@ Override needed when city ≠ province:  bilbao-vizcaya, palma-illes-balears
 """
 from __future__ import annotations
 
+import csv
 import os
 from pathlib import Path
 from urllib.parse import quote
@@ -305,9 +306,19 @@ INE_HPI_RAW_TABLE: str = "raw.ine_hpi"
 # ADRH district income. Annual, so this refreshes about once a year in anger.
 INE_INCOME_RAW_TABLE: str = "raw.ine_income"
 # INE municipality codes we hold listings for, keyed by our own city slug. The
-# 64 MB ADRH export is filtered against these as it streams, which is what makes
+# ADRH export (~390 MB) is filtered against these as it streams, which is what makes
 # a 3-million-row file tractable.
 INE_MUNICIPALITY_CODES: dict[str, str] = {
     "valència": "46250",
 }
+
+
+def ine_town_codes() -> set[str]:
+    """Every town we hold listings for, whose *municipal* income we also keep."""
+    path = Path(__file__).parent.parent / "transform" / "seeds" / "town_context.csv"
+    with path.open(encoding="utf-8") as fh:
+        return {r["ine_code"] for r in csv.DictReader(fh)}
+
+
+APPRAISALS_RAW_TABLE: str = "raw.mivau_appraisals"
 INE_TIMEOUT_SECONDS: int = int(os.getenv("INE_TIMEOUT_SECONDS", "30"))

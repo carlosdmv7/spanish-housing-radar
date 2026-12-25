@@ -24,7 +24,7 @@ import typer
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from extraction.config import INE_MUNICIPALITY_CODES
+from extraction.config import INE_MUNICIPALITY_CODES, ine_town_codes
 from extraction.loaders.motherduck_loader import MotherDuckLoader
 from extraction.sources.ine_income import fetch_ine_income
 from shared.aux_logger import configure_logger, get_logger
@@ -51,7 +51,7 @@ def main(
     logger.info("Dry run  : %s", dry_run)
     logger.info("=" * 65)
 
-    records = fetch_ine_income(codes)
+    records = fetch_ine_income(codes, town_codes=ine_town_codes())
     if not records:
         logger.warning("No income records returned — nothing to write.")
         raise typer.Exit(code=0)
