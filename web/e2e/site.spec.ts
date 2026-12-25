@@ -93,6 +93,7 @@ test("a home explains its price, can be saved and keeps its notes", async ({ pag
   await page.getByLabel("Notas").fill("Mucha luz");
   await page.getByLabel("Estado").selectOption("visited");
   await page.getByRole("link", { name: /Guardadas/ }).click();
+  await expect(page).toHaveURL(/\/saved\/$/);
   await page.reload();
   await expect(card(page)).toHaveCount(1);
   await expect(page.getByLabel("Notas")).toHaveValue("Mucha luz");
