@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "worker": "cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/",
+    "worker": "mkdir -p public && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/",
     "predev": "npm run -s worker",
     "dev": "next dev",
     "prebuild": "npm run -s worker",
