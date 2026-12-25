@@ -190,7 +190,9 @@ deduped as (
     select *,
         row_number() over (
             partition by municipality, neighborhood, size_sqm, rooms, price_eur, _run_id
-            order by price_eur asc, source_name asc
+            -- source_id settles ties: without it, which of two identical adverts is
+            -- kept differed between prod and the CI sandbox.
+            order by price_eur asc, source_name asc, source_id asc
         ) as _dedup_rn
     from normalised
 )
