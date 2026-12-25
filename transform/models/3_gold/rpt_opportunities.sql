@@ -34,8 +34,6 @@ select
     -- Occupied / bare ownership / auction / tenanted, from the description
     -- (ADR-0014). Scored, but not part of the benchmark.
     s.encumbrance,
-    -- needs_work / renovated, from the description, and how long since the
-    -- scraper last saw it (ADR-0015).
     -- Against similar homes in the area, not just the area (ADR-0016). The four
     -- effects are natural-log shares of €/m² and add up inside attribute_factor.
     s.like_for_like_score,
@@ -46,6 +44,8 @@ select
     s.lift_effect,
     s.garage_effect,
     s.is_attribute_adjusted,
+    -- needs_work / renovated, from the description, and how long since the
+    -- scraper last saw it (ADR-0015).
     s.condition,
     s.days_since_seen,
 
