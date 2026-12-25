@@ -82,3 +82,40 @@ seeds:
       - name: district
         description: The name as it appears in int_listings_current.district.
         tests: [not_null]
+
+  - name: attribute_effects
+    description: >
+      How much each stated attribute moves the asking €/m², fitted by
+      scripts/fit_attribute_effects.py and applied in fct_listings_scored
+      (ADR-0016). A coefficient changes only in a reviewed commit.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [property_type, feature]
+    columns:
+      - name: feature
+        tests:
+          - not_null
+          # A name the scoring model does not read would be silently ignored.
+          - accepted_values:
+              values: [ln_size, needs_work, renovated, no_lift, garage_included]
+      - name: effect
+        description: Change in ln(€/m²).
+        tests:
+          - dbt_utils.accepted_range: {min_value: -0.7, max_value: 0.7}
+      - name: cv_r2
+        description: Share of the remaining price variation explained on listings the fit never saw.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 0.05, max_value: 1}
+
+  - name: town_context
+    description: >
+      Outline centre, direct train and flood exposure of every covered town, from
+      open data by scripts/fetch_town_context.py (ADR-0017).
+    columns:
+      - name: municipality
+        tests:
+          - unique
+          - not_null
+          - relationships: {to: ref('ccaa_by_municipality'), field: municipality}
+      - name: ine_code
+        tests: [unique, not_null]
