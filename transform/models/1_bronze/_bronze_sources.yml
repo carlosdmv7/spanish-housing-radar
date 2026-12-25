@@ -91,6 +91,10 @@ sources:
           because nobody there can afford more, and €/m² alone cannot tell those
           apart.
 
+          Towns the pipeline covers also get their municipal total, stored as
+          district "00" (municipality code + '00'), which rpt_town_profile reads.
+          int_district_income joins on the ine_districts seed and never sees them.
+
           **Annual, not daily.** INE publishes one reference year at a time with
           roughly a two-year lag, so freshness is measured in months and this
           table is deliberately exempt from the pipeline's staleness gate — a
@@ -124,3 +128,18 @@ sources:
               - dbt_utils.accepted_range:
                   min_value: 1
                   max_value: 500000
+      - name: mivau_appraisals
+        description: >
+          The housing ministry's quarterly appraised €/m² for municipalities over
+          25,000 people, 2010 onwards. Replaced whole on every run.
+        freshness:
+          warn_after: {count: 30, period: day}
+        columns:
+          - name: municipality
+            tests: [not_null]
+          - name: period_date
+            tests: [not_null]
+          - name: value_total
+            tests:
+              - not_null
+              - dbt_utils.accepted_range: {min_value: 200, max_value: 15000}

@@ -176,3 +176,11 @@ models:
           - dbt_utils.accepted_range:
               min_value: 1
               max_value: 500000
+
+  - name: stg_mivau__appraisals
+    description: >
+      Appraised €/m² per municipality and quarter, names matched to listings.
+      Grain: one row per (province, municipality, period_date).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [province, municipality, period_date]

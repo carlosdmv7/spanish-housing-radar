@@ -66,8 +66,11 @@ class TestPipeline:
         assert "ci" in dbt_cmd
 
     @patch("orchestration.flows.pipeline.subprocess.run", side_effect=_fail_extract_only)
-    def test_failed_scrape_raises_and_skips_dbt_build(self, mock_run):
+    def test_failed_scrape_raises_and_skips_dbt_build(self, mock_run, monkeypatch):
         """extract_all has retries=2 (3 attempts); dbt build must never run."""
+        # The three attempts are the point; the real 15 s + 45 s between them only
+        # made this test a minute long.
+        monkeypatch.setattr(pipeline_mod.extract_listings, "retry_delay_seconds", [0, 0])
         with pytest.raises(RuntimeError, match="Command failed"):
             run_pipeline(scrape=True)
 

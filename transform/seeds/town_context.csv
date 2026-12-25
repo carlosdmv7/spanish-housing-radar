@@ -1,0 +1,41 @@
+municipality,ine_code,comarca,lat,lon,km_to_valencia,rail_station,rail_network,rail_km_from_centre,rail_minutes,rail_per_hour,residential_ha,flood_share,flood_share_severe,flood_share_geomorphological,fetched_on
+albalat dels sorells,46009,horta nord,39.5437,-0.34619,8.6,Albalat dels Sorells,metrovalencia,0.3,24,4.0,60,0.0,0.0,0.0,2026-12-25
+alboraia,46013,horta nord,39.50101,-0.34996,4.1,Alboraia Peris Aragó,metrovalencia,0.2,11,8.0,132,0.308,0.308,0.305,2026-12-25
+albuixech,46014,horta nord,39.54429,-0.32478,9.4,Albuixech,cercanias,0.4,29,2.4,52,0.0,0.0,0.0,2026-12-25
+alfara del patriarca,46025,horta nord,39.54413,-0.38566,8.3,Moncada - Alfara,metrovalencia,0.2,20,4.4,44,0.855,0.0,0.0,2026-12-25
+almàssera,46032,horta nord,39.51182,-0.35624,5.0,Almàssera,metrovalencia,0.2,16,4.0,63,0.003,0.003,0.0,2026-12-25
+benaguasil,46051,camp de túria,39.59429,-0.58885,22.9,Benaguasil,metrovalencia,0.7,46,3.2,150,0.004,0.004,0.0,2026-12-25
+benisanó,46067,camp de túria,39.61331,-0.57529,23.4,,,,,,52,0.0,0.0,0.03,2026-12-25
+bonrepòs i mirambell,46074,horta nord,39.5175,-0.36558,5.4,Almàssera,metrovalencia,1.1,16,4.0,52,0.016,0.016,0.0,2026-12-25
+burjassot,46078,horta nord,39.50906,-0.41086,5.3,Burjassot,metrovalencia,0.4,11,4.4,251,0.0,0.0,0.126,2026-12-25
+bétera,46070,camp de túria,39.59173,-0.46227,15.4,Bétera,metrovalencia,0.4,30,2.4,823,0.0,0.0,0.021,2026-12-25
+casinos,46089,camp de túria,39.69956,-0.70735,38.2,,,,,,62,0.022,0.022,0.004,2026-12-25
+el puig de santa maria,46204,horta nord,39.58878,-0.30626,14.5,El Puig,cercanias,0.5,36,2.4,164,0.001,0.0,0.17,2026-12-25
+emperador,46117,horta nord,39.55406,-0.33886,9.9,Museros,metrovalencia,0.9,26,4.0,3,0.0,0.0,0.0,2026-12-25
+foios,46126,horta nord,39.53815,-0.35614,7.8,Foios,metrovalencia,0.2,22,4.0,65,0.0,0.0,0.019,2026-12-25
+godella,46135,horta nord,39.51843,-0.41032,6.1,Godella,metrovalencia,0.4,14,4.4,254,0.001,0.001,0.006,2026-12-25
+gátova,46902,camp de túria,39.76963,-0.52057,35.5,,,,,,55,0.0,0.0,0.0,2026-12-25
+l'eliana,46116,camp de túria,39.56591,-0.53028,17.0,L'Eliana,metrovalencia,0.7,36,3.6,701,0.013,0.0,0.02,2026-12-25
+la pobla de farnals,46199,horta nord,39.57778,-0.32643,12.7,La Pobla de Farnals,metrovalencia,0.4,31,4.0,114,0.0,0.0,0.488,2026-12-25
+la pobla de vallbona,46202,camp de túria,39.59073,-0.55322,20.3,La Pobla de Vallbona,metrovalencia,1.2,40,3.6,667,0.002,0.0,0.028,2026-12-25
+llíria,46147,camp de túria,39.62515,-0.59527,25.5,Llíria,metrovalencia,0.5,52,3.2,746,0.005,0.001,0.023,2026-12-25
+loriguilla,46148,camp de túria,39.49051,-0.57224,17.0,,,,,,66,0.0,0.0,0.238,2026-12-25
+marines,46161,camp de túria,39.6756,-0.5613,27.8,,,,,,84,0.0,0.0,0.0,2026-12-25
+massalfassar,46163,horta nord,39.55794,-0.32586,10.7,Massalfassar,cercanias,0.7,33,1.6,50,0.024,0.024,0.0,2026-12-25
+massamagrell,46164,horta nord,39.5704,-0.33021,11.8,Massamagrell,metrovalencia,0.2,29,4.4,157,0.255,0.255,0.015,2026-12-25
+meliana,46166,horta nord,39.52848,-0.34886,6.9,Meliana,metrovalencia,0.3,19,4.0,74,0.0,0.0,0.014,2026-12-25
+moncada,46171,horta nord,39.54505,-0.3941,8.5,Moncada - Alfara,metrovalencia,0.5,20,4.4,257,0.004,0.0,0.02,2026-12-25
+museros,46177,horta nord,39.56031,-0.3366,10.6,Museros,metrovalencia,0.4,26,4.0,92,0.048,0.048,0.0,2026-12-25
+náquera,46178,camp de túria,39.6584,-0.42553,21.4,,,,,,526,0.0,0.0,0.018,2026-12-25
+olocau,46182,camp de túria,39.70068,-0.53121,28.9,,,,,,264,0.0,0.0,0.084,2026-12-25
+paterna,46190,horta nord,39.50392,-0.4421,6.8,Paterna,metrovalencia,0.6,17,4.8,981,0.032,0.029,0.022,2026-12-25
+puçol,46205,horta nord,39.61722,-0.30283,17.5,Puçol,cercanias,0.4,38,3.2,246,0.029,0.029,0.17,2026-12-25
+rafelbunyol,46207,horta nord,39.58846,-0.33254,13.7,Rafelbunyol,metrovalencia,0.1,32,4.0,111,0.073,0.028,0.031,2026-12-25
+riba-roja de túria,46214,camp de túria,39.54635,-0.56997,18.7,Riba-roja de Túria,metrovalencia,1.0,31,2.0,608,0.038,0.029,0.071,2026-12-25
+rocafort,46216,horta nord,39.53006,-0.41094,7.3,Rocafort,metrovalencia,0.3,16,4.4,155,0.048,0.013,0.026,2026-12-25
+san antonio de benagéber,46903,camp de túria,39.56195,-0.50013,14.8,,,,,,350,0.0,0.0,0.003,2026-12-25
+serra,46228,camp de túria,39.6852,-0.42813,24.3,,,,,,200,0.0,0.0,0.0,2026-12-25
+tavernes blanques,46237,horta nord,39.50643,-0.3626,4.2,Almàssera,metrovalencia,1.0,16,4.0,65,0.037,0.037,0.087,2026-12-25
+valència,46250,,39.46971,-0.37634,0.0,,,,,,3525,0.009,0.005,0.005,2026-12-25
+vilamarxant,46256,camp de túria,39.56807,-0.62275,23.8,,,,,,207,0.036,0.036,0.012,2026-12-25
+vinalesa,46260,horta nord,39.53758,-0.37067,7.5,Foios,metrovalencia,1.4,22,4.0,52,0.317,0.061,0.0,2026-12-25

@@ -50,6 +50,7 @@ dependencies = [
     "scrapfly-sdk==0.10.3",
     # ── Orchestration ────────────────────────────────────────────────────────
     "prefect==3.7.6",
+    "xlrd==2.0.1",
 ]
 
 [dependency-groups]

@@ -1,0 +1,10 @@
+property_type,feature,effect,std_error,feature_mean,listings,listings_with_feature,size_cap_sqm,cv_r2,fitted_on
+apartment,ln_size,-0.3336,0.0378,4.52,429,429,160.0,0.247,2026-12-25
+apartment,needs_work,-0.1674,0.0586,0.0303,429,13,160.0,0.247,2026-12-25
+apartment,renovated,0.1125,0.0264,0.2121,429,91,160.0,0.247,2026-12-25
+apartment,no_lift,-0.1489,0.025,0.2704,429,116,160.0,0.247,2026-12-25
+apartment,garage_included,0.1146,0.0274,0.2075,429,89,160.0,0.247,2026-12-25
+house,ln_size,-0.2168,0.0435,5.268,226,226,,0.158,2026-12-25
+house,needs_work,-0.3101,0.0966,0.0531,226,12,,0.158,2026-12-25
+house,renovated,0.1697,0.0658,0.1327,226,30,,0.158,2026-12-25
+house,garage_included,0.1158,0.0485,0.6549,226,148,,0.158,2026-12-25

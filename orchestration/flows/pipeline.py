@@ -115,6 +115,12 @@ def ingest_ine() -> None:
     )
 
 
+@task(name="ingest-appraisals", retries=1, retry_delay_seconds=15, log_prints=True)
+def ingest_appraisals() -> None:
+    """Fetch the ministry's quarterly appraisal values into raw.mivau_appraisals (free)."""
+    _run([PYTHON, "-m", "extraction.run_appraisals"], cwd=PROJECT_ROOT)
+
+
 # Scrapfly bills a flat 25 credits per search page, so `--all` — every source ×
 # every city × sale and rent — is 40 requests and 1 000 credits, the entire free
 # monthly allowance, in a single run. On a weekly cron that overspends the budget
@@ -197,6 +203,12 @@ def run_pipeline(dbt_target: str = "prod", scrape: bool | None = None) -> None:
         ingest_ine()
     except Exception as exc:
         logger.warning("INE ingestion failed (continuing to dbt build): %s", exc)
+
+    # Same rule: a yardstick, not a dependency. The table keeps its last load.
+    try:
+        ingest_appraisals()
+    except Exception as exc:
+        logger.warning("Appraisal ingestion failed (continuing to dbt build): %s", exc)
 
     if scrape is None:
         scrape = os.getenv("SCRAPFLY_ENABLED", "false").lower() == "true"

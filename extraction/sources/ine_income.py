@@ -7,7 +7,7 @@ can afford more. District income is the missing denominator, and unlike listing
 prices it is an official, transaction-grounded figure that does not evaporate when
 an advert is taken down.
 
-**Why a 64 MB CSV instead of the API.** The Tempus3 JSON API cannot serve table
+**Why a 390 MB CSV instead of the API.** The Tempus3 JSON API cannot serve table
 30824: unfiltered it answers "No puede mostrarse por restricciones de volumen",
 and every documented `tv=` filter combination returns HTTP 500. The bulk export
 is the only route that works, so this streams it and discards ~99.9% of the rows
@@ -18,8 +18,8 @@ Reference: https://www.ine.es/jaxiT3/Tabla.htm?t=30824 (ADRH, INE)
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 import csv
-import io
 import logging
 
 import requests
@@ -74,9 +74,16 @@ def _split_code_name(cell: str) -> tuple[str, str] | None:
     return code, name.strip()
 
 
+def _lines(response: requests.Response) -> Iterator[str]:
+    """The CSV a line at a time: held whole it is over a gigabyte of Python string."""
+    for i, line in enumerate(response.iter_lines(chunk_size=1 << 20)):
+        yield line.decode("utf-8-sig" if i == 0 else "utf-8")
+
+
 def fetch_ine_income(
     municipality_codes: set[str],
     *,
+    town_codes: set[str] | None = None,
     url: str = ADRH_CSV_URL,
     timeout: int = 300,
 ) -> list[IneIncomeRecord]:
@@ -87,32 +94,37 @@ def fetch_ine_income(
     at the source is what makes a 3-million-row file tractable: everything else
     is discarded as it streams past.
 
-    Only **district** rows are kept — those with a district set and no census
+    `town_codes` are municipalities whose **municipal total** is wanted too. It is
+    stored as district "00" of its municipality ("4619000"), a code INE does not
+    use, so it can never be mistaken for, or joined as, a real district.
+
+    Otherwise only **district** rows are kept — those with a district set and no census
     section. Section rows are a finer grain than any listing this app holds, and
     keeping them would inflate the table 20× for data nothing can join to.
     """
-    logger.info("[ine-income] Downloading ADRH table %s (~64 MB)…", ADRH_TABLE_ID)
+    logger.info("[ine-income] Downloading ADRH table %s (~390 MB)…", ADRH_TABLE_ID)
     response = requests.get(url, timeout=timeout, stream=True)
     response.raise_for_status()
-    response.encoding = "utf-8-sig"
 
     records: list[IneIncomeRecord] = []
     skipped_metric = 0
-    reader = csv.DictReader(io.StringIO(response.text), delimiter=";")
+    reader = csv.DictReader(_lines(response), delimiter=";")
 
     for row in reader:
         municipality_cell = (row.get("Municipios") or "").strip()
         district_cell = (row.get("Distritos") or "").strip()
         section_cell = (row.get("Secciones") or "").strip()
 
-        if not district_cell or section_cell:
-            continue  # municipality totals and census sections are not our grain
+        if section_cell:
+            continue  # census sections are finer than any listing
 
         municipality = _split_code_name(municipality_cell)
-        if municipality is None or municipality[0] not in municipality_codes:
+        wanted = municipality_codes if district_cell else (town_codes or set())
+        if municipality is None or municipality[0] not in wanted:
             continue
 
-        district = _split_code_name(district_cell)
+        district = (_split_code_name(district_cell) if district_cell
+                    else (f"{municipality[0]}00", f"{municipality[1]} (municipio)"))
         if district is None:
             continue
 

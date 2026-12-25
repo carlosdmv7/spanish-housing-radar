@@ -15,11 +15,13 @@ import duckdb
 import pandas as pd
 
 from extraction.config import (
+    APPRAISALS_RAW_TABLE,
     INE_HPI_RAW_TABLE,
     INE_INCOME_RAW_TABLE,
     MOTHERDUCK_DSN,
     RAW_TABLE_MAP,
 )
+from extraction.schemas.appraisal_records import AppraisalRecord
 from extraction.schemas.ine_records import IneHpiRecord, IneIncomeRecord
 from extraction.schemas.raw_listings import RawListing
 
@@ -301,6 +303,40 @@ class MotherDuckLoader:
         self._conn.unregister("df")
 
         logger.info("[loader] ✓  %d rows → %s", len(df), INE_INCOME_RAW_TABLE)
+        return len(df)
+
+    # ── Appraisal values ──────────────────────────────────────────────────────
+
+    def load_appraisals(self, records: list[AppraisalRecord]) -> int:
+        """
+        Replace raw.mivau_appraisals with this fetch, in one statement. The
+        workbook is published whole and the ministry revises past quarters.
+        """
+        if not records:
+            logger.warning("[loader] No appraisal records — nothing to write.")
+            return 0
+        df = pd.DataFrame([
+            {**r.model_dump(), "_loaded_at": datetime.now(tz=UTC), "_run_id": self.run_id}
+            for r in records
+        ])
+        if self.dry_run:
+            logger.info("[loader][DRY RUN] Would write %d rows → %s", len(df), APPRAISALS_RAW_TABLE)
+            print(df.tail(5).to_string(index=False))
+            return 0
+        if self._conn is None:
+            raise RuntimeError("Loader not initialised — use as a context manager.")
+        self._conn.register("df", df)
+        self._conn.execute(f"""
+            CREATE OR REPLACE TABLE {APPRAISALS_RAW_TABLE} AS
+            SELECT province::VARCHAR AS province, municipality::VARCHAR AS municipality,
+                   period_date::DATE AS period_date, value_new::DOUBLE AS value_new,
+                   value_used::DOUBLE AS value_used, value_total::DOUBLE AS value_total,
+                   appraisals::INTEGER AS appraisals,
+                   _loaded_at::TIMESTAMPTZ AS _loaded_at, _run_id::VARCHAR AS _run_id
+            FROM df
+        """)  # noqa: S608 - the table name is a constant
+        self._conn.unregister("df")
+        logger.info("[loader] ✓  %d rows → %s", len(df), APPRAISALS_RAW_TABLE)
         return len(df)
 
     def _to_dataframe(self, listings: list[RawListing]) -> pd.DataFrame:

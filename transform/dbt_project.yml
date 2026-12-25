@@ -43,6 +43,8 @@ vars:
   # ...and when the scraper has not seen it for this many days before the
   # warehouse's latest scrape: most likely sold or withdrawn.
   max_listing_age_days: 60
+  # Seen within this many days of the latest scrape = shown as current (ADR-0015).
+  recent_listing_days: 30
 
 seeds:
   spanish_housing_radar:
@@ -58,6 +60,18 @@ seeds:
     # is no history in them to protect.
     ccaa_by_municipality:
       +full_refresh: true
+    town_context:
+      +full_refresh: true
+      +column_types:
+        ine_code: varchar
+        rail_minutes: integer
+    attribute_effects:
+      +full_refresh: true
+      +column_types:
+        effect: double
+        feature_mean: double
+        cv_r2: double
+        size_cap_sqm: double
 
 models:
   spanish_housing_radar:
