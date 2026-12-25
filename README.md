@@ -357,6 +357,7 @@ and the alternatives I rejected and why.
 | [0016](docs/adr/0016-attribute-adjusted-benchmark.md) | A second, **like-for-like score**: size, condition, lift and garage effects fitted offline, kept only if they help out of sample, applied from a reviewed seed | Two scores to explain; it accounts for a quarter of what the area does not |
 | [0017](docs/adr/0017-town-context-from-open-data.md) | **Town profiles** from open data: direct trains, flood zones, income, appraisals. Fotocasa declined on its terms | Town averages, trains only, and a flood plan older than October 2024 |
 | [0018](docs/adr/0018-static-web-app.md) | A **static web app** fed by a JSON export, next to Streamlit | Some logic exists in two languages, tied by shared test cases; the shortlist stays on one device |
+| [0019](docs/adr/0019-weekly-alert-from-a-search-link.md) | A **weekly Telegram alert** whose search is a web app link kept as a secret | One buyer, not a subscription service; the filters exist in two languages |
 
 ---
 
@@ -447,6 +448,7 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
 - [x] **Attribute-adjusted score** — size, condition, lift and garage (ADR-0016)
 - [x] **Town profiles** — trains, flood zones, income and appraisals (ADR-0017)
 - [x] **Web app for buyers** — static, phone-first, Spanish and English (ADR-0018)
+- [x] **Weekly alert** on Telegram for new homes that match a search (ADR-0019)
 
 What comes next: [ROADMAP.md](ROADMAP.md).
 

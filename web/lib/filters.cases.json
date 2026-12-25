@@ -1,0 +1,26 @@
+{
+  "last_seen": "2026-12-21",
+  "homes": [
+    { "id": "flat", "town": "paterna", "price": 200000, "sqm": 80, "rooms": 3, "lift": true },
+    { "id": "small", "town": "paterna", "price": 120000, "sqm": 45, "rooms": 1, "lift": false },
+    { "id": "works", "town": "paterna", "price": 150000, "sqm": 90, "rooms": 3, "condition": "needs_work" },
+    { "id": "house", "town": "bétera", "price": 420000, "sqm": 210, "rooms": 5, "type": "house" },
+    { "id": "russafa", "town": "valència", "barrio": "russafa", "price": 310000, "sqm": 85, "rooms": 2, "lift": true },
+    { "id": "city", "town": "valència", "price": 240000, "sqm": 70, "rooms": 2 },
+    { "id": "rental", "town": "valència", "barrio": "russafa", "op": "rent", "price": 1100, "sqm": 75, "rooms": 2 },
+    { "id": "occupied", "town": "paterna", "price": 60000, "sqm": 85, "rooms": 3, "encumbrance": "occupied" },
+    { "id": "tenant", "town": "paterna", "price": 140000, "sqm": 85, "rooms": 3, "encumbrance": "tenanted" },
+    { "id": "old", "town": "paterna", "price": 130000, "sqm": 85, "rooms": 3, "last_seen": "2026-11-20" }
+  ],
+  "cases": [
+    { "search": "", "ids": ["flat", "small", "works", "house", "russafa", "city", "tenant"] },
+    { "search": "?in=paterna&max=200000&rooms=3", "ids": ["flat", "works", "tenant"] },
+    { "search": "?in=paterna&ready=1&older=1", "ids": ["flat", "small", "tenant", "old"] },
+    { "search": "?in=val%C3%A8ncia", "ids": ["russafa", "city"] },
+    { "search": "?in=val%C3%A8ncia%2Frussafa&in=b%C3%A9tera", "ids": ["house", "russafa"] },
+    { "search": "?op=rent", "ids": ["rental"] },
+    { "search": "?lift=1", "ids": ["flat", "russafa"] },
+    { "search": "?type=house&sqm=100", "ids": ["house"] },
+    { "search": "?max=abc&type=castle", "ids": ["flat", "small", "works", "house", "russafa", "city", "tenant"] }
+  ]
+}

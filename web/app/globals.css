@@ -128,7 +128,7 @@ strong.overpriced, strong.very_overpriced, h2.overpriced, h2.very_overpriced { c
 .split .map-pane { display: none; }
 .split.show-map .list { display: none; }
 .split.show-map .map-pane { display: block; }
-.map-pane { height: calc(100dvh - var(--bar) - 210px - var(--tabs)); min-height: 340px; position: relative; }
+.map-pane { height: 100%; min-height: 340px; position: relative; }
 .map-hint { position: absolute; left: 10px; top: 10px; right: 56px; width: fit-content; max-width: 330px; background: rgb(253 250 244 / .94); border-radius: var(--radius-sm); padding: 6px 10px; font-size: .82rem; }
 .toggle { position: fixed; z-index: 15; left: 50%; translate: -50% 0; bottom: calc(var(--tabs) + 14px + env(safe-area-inset-bottom)); border-radius: 99px; box-shadow: 0 8px 22px -8px rgb(39 76 86 / .6); }
 .map { position: relative; height: 100%; isolation: isolate; }
@@ -244,6 +244,11 @@ td small { display: block; color: var(--muted); font-size: .8rem; }
   .tabs a[aria-current] { box-shadow: inset 0 3px var(--sand); }
   .tabs .count { position: absolute; top: 5px; left: calc(50% + 6px); }
   .sort span { display: none; }
+}
+/* Map view fills what the filters leave, however many rows they take. */
+@media (max-width: 999px) {
+  .explore:has(.show-map) { display: flex; flex-direction: column; height: calc(100dvh - var(--bar) - var(--tabs) - env(safe-area-inset-bottom)); }
+  .split.show-map { flex: 1; min-height: 340px; }
 }
 @media (min-width: 760px) {
   .filters { display: flex; flex-wrap: wrap; align-items: stretch; }
