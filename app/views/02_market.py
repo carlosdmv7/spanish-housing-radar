@@ -70,7 +70,10 @@ def load_asking(op: str, city: str) -> tuple[pd.Series, pd.DataFrame]:
           AND property_type = 'apartment'
     """, city=city, op=op).iloc[0]
     barrios = query(MARKET_SQL, operation_type=op, municipality=city)
-    return summary, barrios[barrios["property_type"] == "apartment"]
+    # A listing with no barrio is not a barrio: without the second condition they
+    # pooled into one row the chart labelled "null".
+    return summary, barrios[(barrios["property_type"] == "apartment")
+                            & barrios["neighborhood"].notna()]
 
 
 @st.cache_data(ttl=3600)

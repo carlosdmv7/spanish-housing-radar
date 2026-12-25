@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from brand.streamlit import altair_chart
 from chrome import page_header
 from components.charts import map_barrio_ppsqm
+from config import RECENT_DAYS
 from connection import query
 import pandas as pd
 import streamlit as st
@@ -69,14 +70,15 @@ def load_overview(city: str) -> tuple[pd.Series, pd.DataFrame, pd.DataFrame]:
     kpis = query(f"""
         SELECT
             COUNT(*)                                             AS scored,
-            COUNT(*) FILTER (WHERE deal_tier = 'great_deal')     AS great_deals,
+            COUNT(*) FILTER (WHERE deal_tier = 'great_deal' AND encumbrance IS NULL
+                                   AND days_since_seen <= $recent)   AS great_deals,
             MEDIAN(price_per_sqm) FILTER (WHERE property_type = 'apartment')
                                                                  AS median_ppsqm,
             COUNT(*) FILTER (WHERE benchmark_level = 'neighbourhood')
                                                                  AS at_barrio
         FROM {RPT}
         WHERE municipality = $city AND operation_type = 'sale'
-    """, city=city).iloc[0]
+    """, city=city, recent=RECENT_DAYS).iloc[0]
 
     barrios = query(f"""
         SELECT neighborhood, COUNT(*) AS listings, MEDIAN(price_per_sqm) AS median_ppsqm
@@ -100,9 +102,10 @@ def load_overview(city: str) -> tuple[pd.Series, pd.DataFrame, pd.DataFrame]:
           AND benchmark_level = 'neighbourhood'
           -- Cheap because of what comes with it (ADR-0014), not a deal.
           AND encumbrance IS NULL
+          AND days_since_seen <= $recent
         ORDER BY opportunity_score DESC
         LIMIT $n
-    """, city=city, n=DEAL_CARDS)
+    """, city=city, n=DEAL_CARDS, recent=RECENT_DAYS)
     return kpis, barrios, deals
 
 
@@ -132,8 +135,9 @@ solid = barrios[barrios["listings"] >= MIN_LISTINGS]
 m1, m2, m3, m4 = st.columns(4)
 m1.metric(f"Flats for sale in {place}", f"{scored:,}",
           help="Every one scored against comparable flats nearby.")
-m2.metric("Great deals right now", f"{int(kpis['great_deals']):,}",
-          help="Score of 75 or more: well below what comparable flats ask.")
+m2.metric("Great deals this month", f"{int(kpis['great_deals']):,}",
+          help="Score of 75 or more, and seen on the portal in the last "
+               f"{RECENT_DAYS} days.")
 m3.metric("Barrios with a solid benchmark", f"{len(solid):,}",
           help=f"Barrios with at least {MIN_LISTINGS} flats for sale — enough for "
                "their median to describe the barrio rather than a handful of flats.")
@@ -156,9 +160,9 @@ with map_col:
         st.info(f"No barrio in {place} has {MIN_LISTINGS}+ listings yet.")
 
 with deals_col:
-    st.markdown("#### Best deals right now")
+    st.markdown("#### Best deals seen this month")
     if deals.empty:
-        st.info("No listing is scored against its own barrio yet.")
+        st.info("No recent listing is scored against its own barrio yet.")
     for d in deals.itertuples():
         below = (d.price_per_sqm / d.neighborhood_median_ppsqm - 1) * 100
         beds = f"{int(d.rooms)} bed · " if pd.notna(d.rooms) else ""

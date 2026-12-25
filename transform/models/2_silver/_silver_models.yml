@@ -87,12 +87,23 @@ models:
       - name: dq_issue
         tests:
           - accepted_values:
-              values: [implausible_price_per_sqm, not_seen_recently]
+              values: [not_a_home, implausible_price_per_sqm, not_seen_recently]
       - name: encumbrance
         description: Legal encumbrance the description admits to (ADR-0014); null if none.
         tests:
           - accepted_values:
               values: [occupied, bare_ownership, auction, tenanted]
+      - name: condition
+        description: needs_work or renovated, as the description says (ADR-0015); null if unsaid.
+        tests:
+          - accepted_values:
+              values: [needs_work, renovated]
+      - name: days_since_seen
+        description: Days between the last sighting and the warehouse's latest scrape.
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
       - name: ppsqm_to_city_ratio
         description: The listing's €/m² over the median of its city and operation.
 

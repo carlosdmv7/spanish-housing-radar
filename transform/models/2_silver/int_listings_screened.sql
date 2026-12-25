@@ -56,7 +56,15 @@ select
     -- What the description says comes with the listing (ADR-0014). Kept on valid
     -- rows: they are scored, but left out of the benchmark they would drag down.
     {{ listing_encumbrance('l.description', 'l.operation_type') }} as encumbrance,
+    -- 'needs_work' | 'renovated' | null, from the description (ADR-0015).
+    {{ listing_condition('l.description') }} as condition,
+    -- Days between the last sighting and the warehouse's latest scrape. Scraping
+    -- newest first (ADR-0010) rarely sees a listing twice, so a high number
+    -- means "unconfirmed", not "sold" -- the app says which it is showing.
+    date_diff('day', l.scraped_date, r.reference_scraped_date) as days_since_seen,
     case
+        -- First, because it says the most: a shop is not a mispriced flat.
+        when {{ listing_not_a_home('l.description') }} then 'not_a_home'
         when l.price_per_sqm < c.city_median_ppsqm / {{ ratio }}
           or l.price_per_sqm > c.city_median_ppsqm * {{ ratio }}
             then 'implausible_price_per_sqm'
