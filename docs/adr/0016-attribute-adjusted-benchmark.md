@@ -22,7 +22,7 @@ ranking.
    |---|---|---|
    | 10% larger | −3.1% | −2.0% |
    | Needs work | −15% | −27% |
-   | Renovated | +12% | +19% |
+   | Renovated | +12% | +18% |
    | No lift | −14% | – |
    | Garage in the price | +12% | +12% |
    | **Out-of-sample R²** | **0.25** | **0.16** |

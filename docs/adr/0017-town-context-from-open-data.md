@@ -41,7 +41,7 @@ pipeline.
 
 ## Alternatives rejected
 - **Fotocasa as a second listing source.** Its terms forbid reusing its adverts on
-  another site, so it was not built.
+  another site, so the scraper and staging model written earlier stay unused.
 - **Real sale prices from the notaries' portal.** The best answer to "what do homes
   really sell for", but it has no documented API to rely on.
 - **A routing API for driving times.** A key, a quota and a traffic assumption, for
