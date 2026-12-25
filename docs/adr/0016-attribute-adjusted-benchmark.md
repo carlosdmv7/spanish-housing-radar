@@ -22,15 +22,19 @@ ranking.
    |---|---|---|
    | 10% larger | −3.1% | −2.0% |
    | Needs work | −15% | −27% |
-   | Renovated | +12% | +19% |
+   | Renovated | +12% | +18% |
    | No lift | −14% | – |
    | Garage in the price | +12% | +12% |
    | **Out-of-sample R²** | **0.25** | **0.16** |
 
    Ground floor, high floor and interior-facing were tried and dropped.
-3. **The coefficients are a reviewed seed**, `attribute_effects`, applied in SQL.
+3. **The typical home is fair by construction.** The benchmark is a median, so the
+   effects are centred to leave the median home of each type at a zero gap. Centring
+   on plain averages had made the median house look 4% cheap.
+   `assert_typical_home_is_fair` warns when the market drifts more than 5% away.
+4. **The coefficients are a reviewed seed**, `attribute_effects`, applied in SQL.
    `scripts/fit_attribute_effects.py` refits them by hand, every couple of months.
-4. **Both scores are published.** `like_for_like_score` sits next to
+5. **Both scores are published.** `like_for_like_score` sits next to
    `opportunity_score`, on the same scale, with the contribution of each attribute,
    so a reader can see why they differ.
 
@@ -39,7 +43,7 @@ ranking.
 - **Unstated is neutral.** An attribute the advert does not mention moves nothing.
   Rows from before 2026-11-16 have no description, so only their size and lift
   count. Large flats usually have a garage and those rows cannot say so, which
-  leaves the largest quarter averaging 45 rather than 50 until they age out in
+  leaves the largest quarter averaging 44 rather than 50 until they age out in
   January 2027.
 - The model explains a quarter of the remaining variation. It is a fairer
   comparison, not a valuation, and the pages must say so.

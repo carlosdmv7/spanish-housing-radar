@@ -1,0 +1,9 @@
+[
+  {"price": 150000, "depositPct": 20, "years": 30, "rate": 3.0, "young": false, "expect": {"taxRate": 9.0, "tax": 13500.0, "fees": 2200.0, "cash": 45700.0, "monthly": 505.92}},
+  {"price": 150000, "depositPct": 20, "years": 30, "rate": 3.0, "young": true, "expect": {"taxRate": 6.0, "tax": 9000.0, "fees": 2200.0, "cash": 41200.0, "monthly": 505.92}},
+  {"price": 180000, "depositPct": 10, "years": 25, "rate": 2.5, "young": true, "expect": {"taxRate": 6.0, "tax": 10800.0, "fees": 2200.0, "cash": 31000.0, "monthly": 726.76}},
+  {"price": 180001, "depositPct": 10, "years": 25, "rate": 2.5, "young": true, "expect": {"taxRate": 9.0, "tax": 16200.09, "fees": 2200.0, "cash": 36400.19, "monthly": 726.76}},
+  {"price": 400000, "depositPct": 30, "years": 20, "rate": 3.7, "young": false, "expect": {"taxRate": 9.0, "tax": 36000.0, "fees": 2200.0, "cash": 158200.0, "monthly": 1652.81}},
+  {"price": 1000000, "depositPct": 20, "years": 30, "rate": 3.0, "young": false, "expect": {"taxRate": 9.0, "tax": 90000.0, "fees": 2200.0, "cash": 292200.0, "monthly": 3372.83}},
+  {"price": 1200000, "depositPct": 40, "years": 15, "rate": 0.0, "young": false, "expect": {"taxRate": 11.0, "tax": 132000.0, "fees": 2200.0, "cash": 614200.0, "monthly": 4000.0}}
+]

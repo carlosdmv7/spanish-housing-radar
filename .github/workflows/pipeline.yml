@@ -25,6 +25,7 @@ concurrency:
 # The run pushes docs/status.json back to the default branch.
 permissions:
   contents: write
+  actions: write  # start site.yml once the data is fresh
 
 jobs:
   run-pipeline:
@@ -123,3 +124,11 @@ jobs:
           # push race fail a run that already did its real work.
           git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      # The web app carries its data with it, so new data means a new build. Only
+      # after a good run: a failed one must not replace what is already published.
+      - name: Publish the web app
+        if: steps.serve.outputs.ran == 'true' && steps.serve.outputs.conclusion == 'success'
+        run: gh workflow run site.yml --ref "${GITHUB_REF_NAME}"
+        env:
+          GH_TOKEN: ${{ github.token }}

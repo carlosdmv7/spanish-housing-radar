@@ -16,6 +16,8 @@
 with listings as (
     select * from {{ ref('int_listings_valid') }}
     where district is not null
+      -- Encumbered listings are not market prices (ADR-0014).
+      and encumbrance is null
 ),
 
 income as (

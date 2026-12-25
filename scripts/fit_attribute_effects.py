@@ -98,11 +98,16 @@ def fit(g: pd.DataFrame, cap: float | None = None) -> tuple[list[dict], float]:
         if t.min() >= MIN_T:
             break
         feats.pop(int(t.argmin()))
-    if not feats:
+    if "ln_size" not in feats:
         return [], 0.0
+    # The benchmark is a median, so the typical home must come out at its area's
+    # price: a zero gap in the middle, or a whole type would read as cheap. What is
+    # left over moves the reference size, because every advert states a size.
+    centre = g[feats].mean()
+    centre["ln_size"] -= float(np.median(y - x @ b[1:])) / float(b[1 + feats.index("ln_size")])
     rows = [{"feature": f, "effect": round(float(b[i + 1]), 4),
              "std_error": round(float(se[i + 1]), 4),
-             "feature_mean": round(float(g[f].mean()), 4),
+             "centre": round(float(centre[f]), 4),
              "listings": len(g), "listings_with_feature":
                  len(g) if f == "ln_size" else int(g[f].sum())}
             for i, f in enumerate(feats)]

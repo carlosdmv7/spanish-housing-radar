@@ -1,6 +1,27 @@
 version: 2
 
 exposures:
+  - name: housing_radar_web
+    label: Housing Radar València (web app)
+    type: application
+    maturity: high
+    url: https://carlosdmv7.github.io/spanish-housing-radar/app/
+    description: >
+      Static site for buyers (ADR-0018). scripts/export_site_data.py turns these
+      models into the JSON it ships with, through an explicit column list.
+    depends_on:
+      - ref('rpt_opportunities')
+      - ref('fct_listings_scored')
+      - ref('rpt_town_profile')
+      - ref('rpt_district_affordability')
+      - ref('rpt_market_context')
+      - ref('int_listings_screened')
+      - ref('town_context')
+      - ref('attribute_effects')
+    owner:
+      name: Carlos DMV
+      email: carlosdmv7@gmail.com
+
   - name: housing_radar_app
     label: Spanish Housing Radar (Streamlit)
     type: dashboard

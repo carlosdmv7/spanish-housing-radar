@@ -131,6 +131,11 @@ validate-ci: ## Full dbt BUILD to the isolated ci_* sandbox (safe; DROP SCHEMA c
 app: ## Launch Streamlit on :8501 (or press F5 in VSCode)
 	$(STREAMLIT) run app/main.py --server.port 8501 --server.headless true
 
+.PHONY: web
+web: ## Launch the web app on :3000 with data exported from gold
+	uv run python scripts/export_site_data.py
+	cd web && npm install --no-fund --no-audit && npm run dev
+
 # ── Full pipeline ──────────────────────────────────────────────────────────────
 .PHONY: pipeline
 pipeline: extract-all transform dbt-test ## Full local run: extract + transform + test

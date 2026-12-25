@@ -102,6 +102,11 @@ seeds:
         description: Change in ln(€/m²).
         tests:
           - dbt_utils.accepted_range: {min_value: -0.7, max_value: 0.7}
+      - name: centre
+        description: >
+          The value that counts as typical: the share of homes with the attribute, or
+          ln(m²) set so that the median home comes out at its area's price.
+        tests: [not_null]
       - name: cv_r2
         description: Share of the remaining price variation explained on listings the fit never saw.
         tests:

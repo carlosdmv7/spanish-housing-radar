@@ -58,6 +58,32 @@ jobs:
           # import time.
           MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN || 'unused-in-ci' }}
 
+  web:
+    name: Web app (types, unit, browser)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Built and tested under the sub-folder it is published in, with invented
+      # homes, so this needs no warehouse and also runs on forks.
+      - run: npm run build
+        env:
+          BASE_PATH: /spanish-housing-radar/app
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run e2e
+        env:
+          BASE_PATH: /spanish-housing-radar/app
+
   docker-build:
     name: Docker image builds
     runs-on: ubuntu-latest

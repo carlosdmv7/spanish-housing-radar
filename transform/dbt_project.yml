@@ -69,7 +69,7 @@ seeds:
       +full_refresh: true
       +column_types:
         effect: double
-        feature_mean: double
+        centre: double
         cv_r2: double
         size_cap_sqm: double
 

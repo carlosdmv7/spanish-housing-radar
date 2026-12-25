@@ -361,22 +361,22 @@ scored as (
 -- The benchmark above knows where a listing is and nothing about what it is. The
 -- attribute_effects seed says how much each stated attribute moves ln(€/m²) away
 -- from its area; applied here, they give the €/m² to expect from a home like this
--- one, there. Effects are centred on the average listing, so an attribute the
--- advert does not state contributes nothing in either direction.
+-- one, there. Effects are centred so that the typical home lands on its area's
+-- price, and an attribute the advert does not state contributes nothing.
 effects as (
     select
         property_type,
         max(size_cap_sqm)                                             as size_cap,
         max(effect)       filter (where feature = 'ln_size')          as b_size,
-        max(feature_mean) filter (where feature = 'ln_size')          as m_size,
+        max(centre)       filter (where feature = 'ln_size')          as m_size,
         max(effect)       filter (where feature = 'needs_work')       as b_work,
-        max(feature_mean) filter (where feature = 'needs_work')       as m_work,
+        max(centre)       filter (where feature = 'needs_work')       as m_work,
         max(effect)       filter (where feature = 'renovated')        as b_reno,
-        max(feature_mean) filter (where feature = 'renovated')        as m_reno,
+        max(centre)       filter (where feature = 'renovated')        as m_reno,
         max(effect)       filter (where feature = 'no_lift')          as b_lift,
-        max(feature_mean) filter (where feature = 'no_lift')          as m_lift,
+        max(centre)       filter (where feature = 'no_lift')          as m_lift,
         max(effect)       filter (where feature = 'garage_included')  as b_garage,
-        max(feature_mean) filter (where feature = 'garage_included')  as m_garage
+        max(centre)       filter (where feature = 'garage_included')  as m_garage
     from {{ ref('attribute_effects') }}
     group by 1
 ),

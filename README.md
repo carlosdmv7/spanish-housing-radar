@@ -26,7 +26,9 @@ neighbourhood** — so the question stops being "can I afford this?" and becomes
 > and you can see the arithmetic that says so.
 
 <p align="center">
-  <a href="https://spanish-housing-radar-carlosdmv7.streamlit.app/"><b>▶ Try it live</b></a>
+  <a href="https://carlosdmv7.github.io/spanish-housing-radar/app/"><b>▶ Try it live</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://spanish-housing-radar-carlosdmv7.streamlit.app/">Analyst version</a>
   &nbsp;·&nbsp;
   <a href="https://carlosdmv7.github.io/spanish-housing-radar/">Data lineage &amp; tests</a>
 </p>
@@ -43,14 +45,27 @@ neighbourhood** — so the question stops being "can I afford this?" and becomes
 <a href="docs/status.json"><code>docs/status.json</code></a>, which the pipeline rewrites on every
 run — the same file the app itself reads. They cannot go stale without this README saying so.</sub></p>
 
-![Deals — every listing scored 0–100 against comparable flats nearby](docs/img/opportunities.png)
+![Homes for sale with a verdict on each price, beside a map of areas](docs/img/web_homes.png)
 
 ---
 
 ## What you can ask it
 
-Six pages across the top. Each answers its question on the first screen and keeps the detail
-one click further down.
+**[The web app](https://carlosdmv7.github.io/spanish-housing-radar/app/)** is for someone looking for a home. It works on a phone, in Spanish and
+English, needs no account, and every search is a link you can share.
+
+| Page | Question | What you get |
+|---|---|---|
+| **Homes** | What is well priced for what it is? | A list and a map that filter together. Each home says how far it is from *similar* homes, in words. |
+| **A home** | Where does that verdict come from? | The area's price, then what size, condition, lift and garage add or take away; similar homes; monthly payment and savings needed. |
+| **Areas** | Where should I look? | València and 39 towns compared on price, income, direct train and flood risk. |
+| **Saved** | What did I think of that one? | Your shortlist with status, notes and price changes, kept only in your browser. |
+
+![A home: the verdict, how it was worked out, and what buying it would cost](docs/img/web_home.png)
+![Areas: towns compared by flood risk](docs/img/web_areas.png)
+
+**[The analyst version](https://spanish-housing-radar-carlosdmv7.streamlit.app/)** (Streamlit) keeps
+the distributions, the official price index and the buy-or-rent model:
 
 | Page | Question | What you get |
 |---|---|---|
@@ -62,8 +77,9 @@ one click further down.
 | **How it works** | Where do the numbers come from? | The pipeline and the score as diagrams, every source, and what the data cannot tell you. |
 
 <details>
-<summary>📸 More screenshots</summary>
+<summary>📸 Analyst version screenshots</summary>
 
+![Deals](docs/img/opportunities.png)
 ![Overview](docs/img/home.png)
 ![Neighbourhoods — each barrio's median and spread, beside the official INE trend](docs/img/market.png)
 ![Value check — price against rents and against local income](docs/img/affordability.png)
@@ -87,9 +103,9 @@ confident is easy and a housing tool you can trust is not.
   screen shows which one it got and how many comparables backed it.
 - **Thin data is shown, flagged — never quietly dropped.** Dropping sparse neighbourhoods would make
   the coverage look complete while lying about it.
-- **It tells you a price is unusual for its market. Nothing more.** It has never seen the flat: not
-  the condition, the floor, the light, the noise or the works it needs. That is where a search should
-  *start*, not end.
+- **It tells you a price is unusual for its market. Nothing more.** It reads the size, lift, garage and
+  condition the advert states, and explains about a quarter of what is left. It has never seen the
+  light, the noise or the building. That is where a search should *start*, not end.
 
 ---
 
@@ -108,6 +124,7 @@ a clean clone in three commands.
   <img alt="dbt"        src="https://img.shields.io/badge/dbt-1.9-FF694B?logo=dbt&logoColor=white">
   <img alt="DuckDB"     src="https://img.shields.io/badge/MotherDuck-DuckDB-FFF000?logo=duckdb&logoColor=black">
   <img alt="Streamlit"  src="https://img.shields.io/badge/Streamlit-1.60-FF4B4B?logo=streamlit&logoColor=white">
+  <img alt="Next.js"    src="https://img.shields.io/badge/Next.js-static-000000?logo=nextdotjs&logoColor=white">
   <img alt="Prefect"    src="https://img.shields.io/badge/Prefect-orchestration-024DFD?logo=prefect&logoColor=white">
   <img alt="Docker"     src="https://img.shields.io/badge/Docker-pipeline-2496ED?logo=docker&logoColor=white">
   <img alt="License"    src="https://img.shields.io/badge/license-MIT-green">
@@ -119,14 +136,15 @@ a clean clone in three commands.
 flowchart LR
     subgraph SRC["Sources"]
         I["Idealista"]
-        F["Fotocasa<br/><i>(scraper ready)</i>"]
-        N["INE IPV<br/>official price index"]
+        N["INE: price index, income<br/>Ministry: appraisals"]
+        O["Trains, flood zones,<br/>town outlines"]
     end
 
     subgraph EXTRACT["Extraction · Python"]
         SC["Scrapfly<br/>anti-bot proxy"]
         PY["Typer CLI scrapers<br/>Pydantic validation"]
-        NE["INE Tempus3 client<br/>(free · no credits)"]
+        NE["Official feeds<br/>(free · no credits)"]
+        SEED["Reviewed seeds<br/>(refreshed by hand)"]
     end
 
     subgraph WH["MotherDuck · DuckDB (cloud)"]
@@ -136,14 +154,16 @@ flowchart LR
         GOLD["facts + reports<br/>(3_gold)"]
     end
 
-    APP["Streamlit app<br/>6 pages"]
+    WEB["Web app<br/>Next.js, static"]
+    APP["Streamlit<br/>analyst version"]
 
     I --> SC --> PY
-    F -.-> SC
     N --> NE
+    O --> SEED --> SILVER
     PY -->|"INSERT OR REPLACE<br/>(idempotent upsert)"| RAW
     NE -->|"idempotent upsert"| RAW
     RAW --> BRONZE --> SILVER --> GOLD --> APP
+    GOLD -->|"JSON export in CI"| WEB
 
     ORCH["⏱️ Prefect<br/>scheduled + retries"]
     CI["🧪 GitHub Actions<br/>lint + tests + dbt build"]
@@ -162,7 +182,8 @@ flowchart LR
 | **Transformation** | dbt Core (Medallion: bronze → silver → gold) | Tested, documented, lineage-tracked SQL models |
 | **Orchestration** | Prefect Cloud | `extract → dbt build` flow with task-level retries, deployed as `spanish-housing-radar-daily/refresh`: Prefect owns the weekly schedule, parameters and run history. The free tier has no hybrid work pools, so an hourly GitHub Actions job serves the deployment for one pass ([`gha_runner.py`](orchestration/gha_runner.py)) |
 | **CI/CD** | GitHub Actions | Ruff + pytest + `dbt build` against an isolated `ci_*` schema on every PR (`.github/workflows/ci.yml`) |
-| **Serving** | Streamlit · Altair · pydeck | 6-page interactive analytical app; charts inherit one brand theme, no CSS injection |
+| **Web app** | Next.js · TypeScript · MapLibre | Static site rebuilt with fresh data after every pipeline run; no server, no database (`web/`, [ADR-0018](docs/adr/0018-static-web-app.md)) |
+| **Analyst app** | Streamlit · Altair · pydeck | 6-page interactive analytical app; charts inherit one brand theme, no CSS injection |
 
 ---
 
@@ -236,7 +257,7 @@ A warn-level test fires if more than 3% of a city's listings trip the check, whi
 
 ```
 1_bronze   stg_idealista__listings · stg_fotocasa__listings        (sources + light typing)
-           stg_ine__hpi · stg_ine__income                          (the two official feeds)
+           stg_ine__hpi · stg_ine__income · stg_mivau__appraisals  (the official feeds)
 2_silver   int_listings_unioned → int_listings_current             (latest snapshot per listing)
                                  → int_listings_screened → _valid   (implausible / stale set aside)
                                  → int_listings_history             (every snapshot, kept)
@@ -247,6 +268,7 @@ A warn-level test fires if more than 3% of a city's listings trip the check, whi
            rpt_opportunities                                       (consumption view for the app)
            rpt_market_context · rpt_market_trend                   (INE: latest quarter + series)
            rpt_district_affordability                              (prices against local income)
+           rpt_town_profile                                        (one row per town: price, income, train, flood)
 ```
 
 Every model carries a **grain declaration**, column descriptions, and tests
@@ -255,7 +277,7 @@ loudly when an assumption breaks. See [`transform/models/`](transform/models/).
 
 ---
 
-## The app
+## The analyst app
 
 Six pages, listed at the top of this README, all laid out the same way: a question as the title,
 four numbers, one or two charts, and the detail in an expander rather than in paragraphs.
@@ -331,6 +353,10 @@ and the alternatives I rejected and why.
 | [0012](docs/adr/0012-card-attributes-as-stated.md) | Keep the card's **floor, lift, exterior, garage and price-drop marker**, as the advertiser states them; NULL = unstated | History starts at the next scrape; every earlier snapshot is NULL, and the score does not use them yet |
 | [0013](docs/adr/0013-towns-benchmarked-within-their-comarca.md) | Towns of **l'Horta Nord + Camp de Túria** from one polygon search; each benchmarked against its **comarca**, pulled towards its own median by n / (n + k) | Towns are scoreable from week one; València's scores are unchanged; the area URL is verified on the first scheduled run |
 | [0014](docs/adr/0014-encumbered-listings-out-of-the-benchmark.md) | **Occupied, bare-ownership, auction and tenanted** sale listings are flagged from their description, kept out of every benchmark statistic, still scored, and hidden from Deals by default |
+| [0015](docs/adr/0015-what-may-be-called-a-current-deal.md) | Shops, plots and whole buildings are set aside; "current" means **seen in the last 30 days** | A shop whose text never says so is still missed |
+| [0016](docs/adr/0016-attribute-adjusted-benchmark.md) | A second, **like-for-like score**: size, condition, lift and garage effects fitted offline, kept only if they help out of sample, applied from a reviewed seed | Two scores to explain; it accounts for a quarter of what the area does not |
+| [0017](docs/adr/0017-town-context-from-open-data.md) | **Town profiles** from open data: direct trains, flood zones, income, appraisals. Fotocasa declined on its terms | Town averages, trains only, and a flood plan older than October 2024 |
+| [0018](docs/adr/0018-static-web-app.md) | A **static web app** fed by a JSON export, next to Streamlit | Some logic exists in two languages, tied by shared test cases; the shortlist stays on one device |
 
 ---
 
@@ -350,6 +376,7 @@ make ingest-ine-income                  # free: official INE district household 
 make transform                          # dbt run: bronze → silver → gold
 make dbt-test                           # data-quality tests
 make app                                # Streamlit on :8501
+make web                                # web app on :3000, with data exported from gold
 
 make pipeline-prefect                   # same extract → dbt build, run as a Prefect flow
 ```
@@ -417,8 +444,11 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
       benchmark (ADR-0014)
 - [x] **Scrape coverage and credits per target** in `docs/status.json`; a credit guard that checks
       *before* buying a page; a keep-alive that actually wakes the app
-- [ ] **Attribute-adjusted benchmark** (floor, lift, exterior) once enough weeks of attributes exist
-- [ ] Ingest **Fotocasa** (`raw.fotocasa_listings`) — staging + union are ready, only the source feed is missing
+- [x] **Attribute-adjusted score** — size, condition, lift and garage (ADR-0016)
+- [x] **Town profiles** — trains, flood zones, income and appraisals (ADR-0017)
+- [x] **Web app for buyers** — static, phone-first, Spanish and English (ADR-0018)
+
+What comes next: [ROADMAP.md](ROADMAP.md).
 
 ## Known limitations
 
@@ -431,7 +461,8 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
 2. **Geocoding is barrio-centroid level** (Valencia, Madrid, Barcelona, Sevilla, Málaga) — listings
    plot at their neighbourhood's centroid, not their exact address (search-card scraping doesn't
    expose per-listing coordinates).
-3. **Fotocasa** scraper and staging exist but `raw.fotocasa_listings` isn't fed yet.
+3. **One listing source.** A Fotocasa scraper and staging model exist, but its terms forbid reusing its
+   adverts on another site, so it is not fed (ADR-0017).
 4. **Behavioural signals** (`int_listing_lifecycle`: days-on-market, price cuts) need several
    accumulated snapshots to be meaningful. The models are correct from
    day one — a listing seen once reads as "no signal yet" (0), not a fabricated one — and light
@@ -441,7 +472,7 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
    ends, so it grounds *market direction* honestly; it is deliberately not presented as a
    per-flat "fair price" (that would be an AVM — future work).
 6. **Household income lags two years.** INE's atlas is the only official income at district grain,
-   and its newest year is 2023, so Value check sets today's asking prices against 2023 incomes.
+   and its newest year is 2024, so today's asking prices are set against 2024 incomes.
    Its ratios show which way things point, not an exact multiple.
 7. **Encumbrance is read from free text.** The flag catches what the advertiser writes; a listing
    that hides an occupant or an auction in its photos or a phone call is not caught (ADR-0014).
