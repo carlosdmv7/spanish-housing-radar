@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import filterCases from "./filters.cases.json";
 import cases from "./finance.cases.json";
 import { costOfBuying } from "./finance";
 import { DEFAULTS, parse, search, serialise } from "./filters";
@@ -20,6 +21,15 @@ test.each(cases)("buying costs match the Python app: $price at $rate%, young=$yo
   const got = costOfBuying(plan.price, plan);
   expect(got.taxRate).toBe(want.taxRate);
   for (const k of ["tax", "fees", "cash", "monthly"] as const) expect(got[k]).toBeCloseTo(want[k], 1);
+});
+
+// orchestration/alert.py reads the same links, so it must pick the same homes.
+test.each(filterCases.cases)("a link picks the same homes as the weekly alert: '$search'", ({ search: link, ids }) => {
+  const homes = filterCases.homes.map((h) => home({
+    lift: undefined, barrio: undefined, area: h.barrio ? `${h.town}/${h.barrio}` : h.town, ...(h as Partial<Listing>),
+  }));
+  const { results } = search(homes, parse(link), filterCases.last_seen);
+  expect(results.map((l) => l.id).sort()).toEqual([...ids].sort());
 });
 
 describe("filters", () => {

@@ -132,3 +132,16 @@ jobs:
         run: gh workflow run site.yml --ref "${GITHUB_REF_NAME}"
         env:
           GH_TOKEN: ${{ github.token }}
+
+      # Off until the three secrets exist (ADR-0019). It logs no search and no
+      # homes: these logs are public. Its failure shows here but does not fail a
+      # run whose data is good.
+      - name: Send the weekly alert
+        if: steps.serve.outputs.ran == 'true' && steps.serve.outputs.conclusion == 'success'
+        continue-on-error: true
+        run: uv run python -m orchestration.alert
+        env:
+          MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+          ALERT_SEARCH: ${{ secrets.ALERT_SEARCH }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
