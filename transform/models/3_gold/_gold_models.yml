@@ -221,7 +221,7 @@ models:
         data_type: bigint
         description: >
           Days between the last sighting and the warehouse's latest scrape. The
-          app shows listings seen in the last 30 days by default.
+          app shows listings seen in the last 14 days by default.
         tests: [not_null]
       - name: floor
         data_type: integer

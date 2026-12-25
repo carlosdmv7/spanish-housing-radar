@@ -1,6 +1,6 @@
 # ADR 0015 — What may be called a current deal: homes only, seen recently, condition said out loud
 
-**Status:** accepted · extends [ADR 0009](0009-screen-implausible-and-stale-listings.md) and [ADR 0014](0014-encumbered-listings-out-of-the-benchmark.md)
+**Status:** accepted, with the 30 days now 14 ([ADR 0020](0020-fresh-adverts-suspicious-prices-and-a-budget.md)) · extends [ADR 0009](0009-screen-implausible-and-stale-listings.md) and [ADR 0014](0014-encumbered-listings-out-of-the-benchmark.md)
 
 ## Context
 Measured on production on 2026-12-25 (1,065 sale listings):

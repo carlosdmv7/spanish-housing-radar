@@ -56,8 +56,8 @@ English, needs no account, and every search is a link you can share.
 
 | Page | Question | What you get |
 |---|---|---|
-| **Homes** | What is well priced for what it is? | A list and a map that filter together. Each home says how far it is from *similar* homes, in words. |
-| **A home** | Where does that verdict come from? | The area's price, then what size, condition, lift and garage add or take away; similar homes; monthly payment and savings needed. |
+| **Homes** | What is well priced for what it is? | A list and a map that filter together. Each home says how far it is from *similar* homes, in words; the ones too cheap to believe are set apart. Your savings and income give a maximum price, without leaving your browser. |
+| **A home** | Where does that verdict come from? | The area's price, then what size, condition, lift and garage add or take away; similar homes; monthly payment, running costs, tax and savings needed. |
 | **Areas** | Where should I look? | València and 39 towns compared on price, income, direct train and flood risk. |
 | **Saved** | What did I think of that one? | Your shortlist with status, notes and price changes, kept only in your browser. |
 
@@ -353,11 +353,12 @@ and the alternatives I rejected and why.
 | [0012](docs/adr/0012-card-attributes-as-stated.md) | Keep the card's **floor, lift, exterior, garage and price-drop marker**, as the advertiser states them; NULL = unstated | History starts at the next scrape; every earlier snapshot is NULL, and the score does not use them yet |
 | [0013](docs/adr/0013-towns-benchmarked-within-their-comarca.md) | Towns of **l'Horta Nord + Camp de Túria** from one polygon search; each benchmarked against its **comarca**, pulled towards its own median by n / (n + k) | Towns are scoreable from week one; València's scores are unchanged; the area URL is verified on the first scheduled run |
 | [0014](docs/adr/0014-encumbered-listings-out-of-the-benchmark.md) | **Occupied, bare-ownership, auction and tenanted** sale listings are flagged from their description, kept out of every benchmark statistic, still scored, and hidden from Deals by default |
-| [0015](docs/adr/0015-what-may-be-called-a-current-deal.md) | Shops, plots and whole buildings are set aside; "current" means **seen in the last 30 days** | A shop whose text never says so is still missed |
+| [0015](docs/adr/0015-what-may-be-called-a-current-deal.md) | Shops, plots and whole buildings are set aside; "current" means **seen recently** (30 days then, 14 since ADR-0020) | A shop whose text never says so is still missed |
 | [0016](docs/adr/0016-attribute-adjusted-benchmark.md) | A second, **like-for-like score**: size, condition, lift and garage effects fitted offline, kept only if they help out of sample, applied from a reviewed seed | Two scores to explain; it accounts for a quarter of what the area does not |
 | [0017](docs/adr/0017-town-context-from-open-data.md) | **Town profiles** from open data: direct trains, flood zones, income, appraisals. Fotocasa declined on its terms | Town averages, trains only, and a flood plan older than October 2024 |
 | [0018](docs/adr/0018-static-web-app.md) | A **static web app** fed by a JSON export, next to Streamlit | Some logic exists in two languages, tied by shared test cases; the shortlist stays on one device |
 | [0019](docs/adr/0019-weekly-alert-from-a-search-link.md) | A **weekly Telegram alert** whose search is a web app link kept as a secret | One buyer, not a subscription service; the filters exist in two languages |
+| [0020](docs/adr/0020-fresh-adverts-suspicious-prices-and-a-budget.md) | "Current" is now **14 days**, homes 35% under similar ones leave the ranking, and a **budget** computed in the browser | An honest big bargain takes one more click; running costs are rough averages |
 
 ---
 
@@ -449,6 +450,8 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
 - [x] **Town profiles** — trains, flood zones, income and appraisals (ADR-0017)
 - [x] **Web app for buyers** — static, phone-first, Spanish and English (ADR-0018)
 - [x] **Weekly alert** on Telegram for new homes that match a search (ADR-0019)
+- [x] **What can I afford** — a maximum price from savings and income; two-week-old adverts and
+      suspicious prices out of the ranking (ADR-0020)
 
 What comes next: [ROADMAP.md](ROADMAP.md).
 

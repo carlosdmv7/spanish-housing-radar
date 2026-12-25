@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import filterCases from "./filters.cases.json";
 import cases from "./finance.cases.json";
-import { costOfBuying } from "./finance";
+import { budget, costOfBuying, DEFAULT_PLAN, depositFor } from "./finance";
 import { DEFAULTS, parse, search, serialise } from "./filters";
 import { formatters, placeName } from "./format";
 import { decode } from "./saved";
 import { quantileColour, RAMP } from "./scale";
 import type { Listing } from "./types";
-import { comparables, gap, rentEstimate, steps } from "./verdict";
+import { areaPrices, comparables, gap, rentEstimate, steps } from "./verdict";
 
 const home = (over: Partial<Listing> = {}): Listing => ({
   id: "1", area: "valència/russafa", url: "https://example.test/1", town: "valència",
@@ -35,7 +35,7 @@ test.each(filterCases.cases)("a link picks the same homes as the weekly alert: '
 describe("filters", () => {
   test("survive a round trip through the address bar", () => {
     const f = { ...DEFAULTS, op: "rent" as const, areas: ["valència/russafa", "l'eliana"], maxPrice: 900,
-                minRooms: 2, minSqm: 60, type: "house" as const, lift: true, ready: true, older: true, sort: "price" as const };
+                minRooms: 2, minSqm: 60, type: "house" as const, lift: true, ready: true, seen: 30 as const, sort: "price" as const };
     expect(parse(serialise(f))).toEqual(f);
     expect(serialise(DEFAULTS)).toBe("");
   });
@@ -45,7 +45,7 @@ describe("filters", () => {
   test("hide occupied homes and stale adverts by default", () => {
     const all = [home(), home({ id: "2", encumbrance: "occupied" }), home({ id: "3", last_seen: "2026-11-01" })];
     expect(search(all, DEFAULTS, TODAY).results.map((l) => l.id)).toEqual(["1"]);
-    expect(search(all, { ...DEFAULTS, older: true }, TODAY).results.map((l) => l.id)).toEqual(["1", "3"]);
+    expect(search(all, { ...DEFAULTS, seen: 60 }, TODAY).results.map((l) => l.id)).toEqual(["1", "3"]);
   });
   test("a town covers its barrios, a barrio only itself", () => {
     const all = [home(), home({ id: "2", area: "valència/benimaclet" }), home({ id: "3", area: "paterna", town: "paterna" })];
@@ -59,12 +59,58 @@ describe("filters", () => {
     const all = [
       home({ id: "few", score: 99, few_comps: true }), home({ id: "tenant", score: 98, encumbrance: "tenanted" }),
       home({ id: "studio", score: 97, type: "other", adjusted: undefined }), home({ id: "solid", score: 70 }),
+      home({ id: "odd", score: 100, ppsqm: 1500 }),
     ];
-    expect(search(all, DEFAULTS, TODAY).results[0]!.id).toBe("solid");
+    const ids = search(all, DEFAULTS, TODAY).results.map((l) => l.id);
+    expect(ids[0]).toBe("solid");
+    // Explore.tsx cuts the list here: too cheap to believe must be the tail.
+    expect(ids.at(-1)).toBe("odd");
+  });
+});
+
+describe("budget", () => {
+  const plan = { ...DEFAULT_PLAN, savings: 60_000, income: 2_400 };
+  /** The rule itself: enough cash on the day, and a payment under 35% of income. */
+  const canBuy = (price: number, p: typeof plan & { debts?: number }) => {
+    const b = budget(p)!;
+    const c = costOfBuying(price, { ...p, depositPct: depositFor(price, p, b) });
+    return c.cash <= p.savings + 0.01 && c.monthly + (p.debts ?? 0) <= p.income * 0.35 + 0.01;
+  };
+  test.each([
+    ["savings", plan], ["income", { ...plan, savings: 150_000 }], ["income", { ...plan, debts: 400 }],
+    ["savings", { ...plan, savings: 30_000 }], ["savings", { ...plan, young: true }],
+    ["income", { ...plan, savings: 60_000, bankPct: 95 }], ["income", { ...plan, savings: 900_000, income: 9_000 }],
+  ])("is the most you can pay, limited by %s: %o", (limit, p) => {
+    const b = budget(p)!;
+    expect(b.limit).toBe(limit);
+    expect(canBuy(b.price, p)).toBe(true);
+    expect(canBuy(b.price + 500, p)).toBe(false);
+  });
+  test("stops where a euro more would jump to the next tax rate", () => {
+    // Under 35: enough for €180,000 at 6%, not for €180,001 at 8%.
+    const p = { ...plan, savings: 50_000, young: true };
+    expect(budget(p)!.price).toBe(180_000);
+    expect(canBuy(180_000, p)).toBe(true);
+    expect(canBuy(180_001, p)).toBe(false);
+    // Income binds below the edge, but only savings keep this buyer from crossing it.
+    const q = { ...plan, savings: 51_200, income: 1_734, young: true };
+    expect(budget(q)).toMatchObject({ price: 180_000, limit: "savings" });
+    expect(budget({ ...q, income: 3_000 })!.price).toBe(180_000);
+    expect(budget({ ...q, savings: 60_000 })!.price).toBeGreaterThan(180_000);
+  });
+  test("needs both figures, and says zero when the fees are out of reach", () => {
+    expect(budget({ ...plan, income: undefined })).toBeUndefined();
+    expect(budget({ ...plan, savings: 2_000 })).toMatchObject({ price: 0, limit: "savings" });
+    // No room for a loan: what the savings buy outright.
+    expect(budget({ ...plan, debts: 5_000 })!.price).toBeCloseTo((60_000 - 2_200) / 1.09, 6);
   });
 });
 
 describe("verdict", () => {
+  test("an area's usual price is per kind of home, and rentals stay out", () => {
+    const all = [home(), home({ id: "2", type: "house", area_ppsqm: 900 }), home({ id: "3", op: "rent", area_ppsqm: 15 })];
+    expect([...areaPrices(all, "sale", "apartment")]).toEqual([["valència/russafa", 3400]]);
+  });
   test("the steps add up to the expected price", () => {
     const l = home({ size_effect: 0.05, lift_effect: -0.1, garage_effect: 0.09, expected_ppsqm: 3400 * Math.exp(0.04) });
     const total = l.area_ppsqm + steps(l).reduce((a, s) => a + s.eur, 0);

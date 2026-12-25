@@ -3,8 +3,13 @@ import type { Listing } from "./types";
 /** Asking price against similar homes: −0.12 = 12% less. */
 export const gap = (l: Listing) => l.ppsqm / l.expected_ppsqm - 1;
 
-/** So far below similar homes that the advert is probably leaving something out. */
-export const tooCheap = (l: Listing) => !l.encumbrance && gap(l) < -0.4;
+/** Everything that reads "35% less" once rounded, so the figure and the group agree. */
+export const TOO_CHEAP = -0.345;
+/**
+ * So far below similar homes that the advert is probably leaving something out. About
+ * one sale in twenty; kept apart from the ranking instead of leading it (ADR-0020).
+ */
+export const tooCheap = (l: Listing) => !l.encumbrance && gap(l) < TOO_CHEAP;
 
 export const expectedPrice = (l: Listing) => l.expected_ppsqm * l.sqm;
 
@@ -63,6 +68,15 @@ export function median(values: number[]): number | undefined {
   const s = [...values].sort((a, b) => a - b);
   const mid = s.length >> 1;
   return s.length % 2 ? s[mid] : (s[mid - 1]! + s[mid]!) / 2;
+}
+
+/** What each area usually asks per m²: the same figure a home's page starts from. */
+export function areaPrices(all: Listing[], op: Listing["op"], type: Listing["type"]) {
+  const found = new Map<string, number[]>();
+  for (const l of all) {
+    if (l.op === op && l.type === type) found.set(l.area, [...(found.get(l.area) ?? []), l.area_ppsqm]);
+  }
+  return new Map([...found].map(([area, v]) => [area, median(v)!]));
 }
 
 /** What renting something this size costs nearby; undefined without enough data. */

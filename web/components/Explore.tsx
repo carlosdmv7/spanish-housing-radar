@@ -1,11 +1,13 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { DEFAULTS, parse, search, serialise, SORTS, type Filters, type Sort } from "@/lib/filters";
+import { DEFAULTS, parse, RECENT_DAYS, search, SEEN, serialise, SORTS, type Filters, type Seen, type Sort } from "@/lib/filters";
 import { list, useQuery } from "@/lib/nav";
 import type { HomeType, SiteData } from "@/lib/types";
-import { quantileColour } from "@/lib/scale";
+import { quantileColour, RAMP } from "@/lib/scale";
+import { areaPrices, tooCheap } from "@/lib/verdict";
 import type { Paint } from "./AreaMap";
+import { Budget } from "./Budget";
 import { areaName, HomeCard } from "./Home";
 import { Icon } from "./Icon";
 import { PlacePicker } from "./PlacePicker";
@@ -15,6 +17,8 @@ const AreaMap = dynamic(() => import("./AreaMap"), { ssr: false });
 const PAGE = 24;
 const PRICES = { sale: [100, 150, 200, 250, 300, 400, 500, 750].map((k) => k * 1000),
                  rent: [700, 900, 1100, 1300, 1500, 2000, 2500] };
+/** An area with homes but none of the kind the colours stand for. */
+const NO_PRICE = "#E9DFCB";
 const SIZES = [40, 60, 80, 100, 120, 150];
 
 export function Explore() {
@@ -53,14 +57,28 @@ function Homes({ data }: { data: SiteData }) {
   const { homes, results } = useMemo(
     () => search(data.listings, filters, data.meta.last_seen), [data, filters]);
 
+  const priced = filters.type ?? "apartment";
   const paint = useMemo(() => {
     const count = new Map<string, number>();
     for (const l of homes) count.set(l.area, (count.get(l.area) ?? 0) + 1);
-    const colour = quantileColour([...count.values()]);
-    const out: Record<string, Paint> = {};
-    for (const [a, n] of count) out[a] = { color: colour(n), label: String(n), tip: `${areaName(a)}: ${t.mapCount(n)}` };
-    return out;
-  }, [homes, t]);
+    // Usual prices come from every advert, so the colours hold still while you filter.
+    const usual = areaPrices(data.listings, filters.op, priced);
+    const known = [...count.keys()].flatMap((a) => usual.get(a) ?? []);
+    const colour = quantileColour(known);
+    const areas: Record<string, Paint> = {};
+    for (const [a, n] of count) {
+      const v = usual.get(a);
+      areas[a] = { color: v === undefined ? NO_PRICE : colour(v), label: String(n),
+                   tip: [`${areaName(a)}: ${t.mapCount(n)}`, v && f.ppsqm(v, filters.op === "rent")].filter(Boolean).join(" · ") };
+    }
+    return { areas, range: known.length > 1 ? [Math.min(...known), Math.max(...known)] as const : undefined };
+  }, [homes, data, filters.op, priced, t, f]);
+
+  // Ordered by value, the ones too cheap to believe come last: show them apart, first.
+  const odd = useMemo(() => (filters.sort === "value" ? results.filter(tooCheap) : []), [results, filters.sort]);
+  const ranked = results.slice(0, results.length - odd.length);
+  const [oddOpen, setOddOpen] = useState(list.search === serialise(filters) && list.odd);
+  useEffect(() => { list.odd = oddOpen; }, [oddOpen]);
 
   const pick = useCallback((area: string) => {
     const { areas } = parse(location.search);
@@ -69,7 +87,7 @@ function Homes({ data }: { data: SiteData }) {
     change({ areas: areas.includes(area) ? rest : [...rest, area] });
   }, [change]);
 
-  const extra = [filters.minSqm, filters.type, filters.lift, filters.ready, filters.older].filter(Boolean).length;
+  const extra = [filters.minSqm, filters.type, filters.lift, filters.ready, filters.seen !== RECENT_DAYS].filter(Boolean).length;
   const dirty = serialise({ ...filters, sort: "value", op: "sale" }) !== "";
   const select = (label: string, value: string, set: (v: string) => void, options: [string, string][]) => (
     <label className={`field${value ? " set" : ""}`}>
@@ -79,7 +97,7 @@ function Homes({ data }: { data: SiteData }) {
       </select>
     </label>
   );
-  const check = (key: "lift" | "ready" | "older", label: string) => (
+  const check = (key: "lift" | "ready", label: string) => (
     <label className="check"><input type="checkbox" checked={filters[key]}
       onChange={(e) => change({ [key]: e.target.checked })} /><span>{label}</span></label>
   );
@@ -116,21 +134,28 @@ function Homes({ data }: { data: SiteData }) {
             {select(t.filters.size, filters.minSqm ? String(filters.minSqm) : "",
               (v) => change({ minSqm: Number(v) || undefined }),
               [any, ...SIZES.map((n): [string, string] => [String(n), `${n} m²`])])}
+            <label className={`field${filters.seen !== RECENT_DAYS ? " set" : ""}`}>
+              <small>{t.filters.seen}</small>
+              <select value={filters.seen} onChange={(e) => change({ seen: Number(e.target.value) as Seen })}>
+                {SEEN.map((n) => <option key={n} value={n}>{t.filters.seenIn[n]}</option>)}
+              </select>
+            </label>
             {check("lift", t.filters.lift)}
             {check("ready", t.filters.ready)}
-            {check("older", t.filters.older)}
           </div>
         )}
       </section>
 
       <div className="bar">
         <strong aria-live="polite">{count}</strong>
+        <span className="quiet seen">{t.filters.seenNote[filters.seen]}</span>
         {filters.areas.map((a) => (
           <button key={a} className="chip" onClick={() => change({ areas: filters.areas.filter((x) => x !== a) })}>
             {areaName(a)} <Icon name="close" />
           </button>
         ))}
         {dirty && <button className="link" onClick={() => change({ ...DEFAULTS, op: filters.op, sort: filters.sort, maxPrice: undefined, minRooms: undefined, minSqm: undefined, type: undefined })}>{t.filters.clear}</button>}
+        {filters.op === "sale" && <Budget onApply={(maxPrice) => change({ maxPrice })} />}
         <label className="sort"><span>{t.filters.sort}</span>
           <select value={filters.sort} onChange={(e) => change({ sort: e.target.value as Sort })}>
             {SORTS.map((s) => <option key={s} value={s}>{t.filters.sorts[s]}</option>)}
@@ -140,18 +165,36 @@ function Homes({ data }: { data: SiteData }) {
 
       <div className={`split show-${view}`}>
         <section className="list" aria-label={t.list}>
-          {results.slice(0, shown).map((l) => <HomeCard key={l.id} l={l} />)}
+          {odd.length > 0 && (
+            <details className="odd-homes" open={oddOpen || ranked.length === 0}>
+              {/* Not onToggle: it also fires when the group opens by itself. */}
+              <summary onClick={(e) => { e.preventDefault(); setOddOpen(!oddOpen); }}>{t.odd(odd.length)}</summary>
+              <p className="fine">{t.oddHint}</p>
+              <div className="odd-list">{odd.map((l) => <HomeCard key={l.id} l={l} />)}</div>
+            </details>
+          )}
+          {ranked.slice(0, shown).map((l) => <HomeCard key={l.id} l={l} />)}
           {results.length === 0 && <div className="state"><p><strong>{t.none}</strong></p><p>{t.noneHint}</p></div>}
-          {results.length > shown && (
+          {ranked.length > shown && (
             <button className="btn wide" onClick={() => setShown(shown + PAGE)}>{t.showMore}</button>
           )}
           <Footer />
         </section>
         <section className="map-pane" aria-label={t.map}>
           {(wide || view === "map") && (
-            <AreaMap shapes="homes" paint={paint} selected={filters.areas} onPick={pick} label={t.mapLabel} />
+            <AreaMap shapes="homes" paint={paint.areas} selected={filters.areas} onPick={pick} label={t.mapLabel} />
           )}
-          <p className="map-hint">{t.mapHint}</p>
+          <div className="map-hint">
+            <p>{t.mapHint}</p>
+            {paint.range && (
+              <>
+                <p><strong>{t.mapPrice(t.types[priced], filters.op === "rent")}</strong></p>
+                <p className="ramp"><span>{f.ppsqm(paint.range[0], filters.op === "rent")}</span>
+                  {RAMP.map((c) => <i key={c} style={{ background: c }} />)}
+                  <span>{f.ppsqm(paint.range[1], filters.op === "rent")}</span></p>
+              </>
+            )}
+          </div>
         </section>
       </div>
       <button className="btn primary toggle" onClick={() => setView(view === "list" ? "map" : "list")}>

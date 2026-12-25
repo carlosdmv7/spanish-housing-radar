@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DEFAULTS, RECENT_DAYS, search } from "@/lib/filters";
 import { placeName, type Format } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
 import { useQuery } from "@/lib/nav";
@@ -31,13 +32,13 @@ interface Row {
   detail: [string, string | undefined, string?][];
 }
 
-const townRow = (x: Town, t: Dict, f: Format): Row => {
+const townRow = (x: Town, homes: number, t: Dict, f: Format): Row => {
   const r = t.areas.row;
   return {
     id: x.municipality, name: placeName(x.municipality), few: x.low_sample_flag,
     value: { price: x.flat_median_ppsqm, years: x.years_of_household_income, train: x.rail_minutes, flood: x.flood_share },
     detail: [
-      [r.homes, f.num(x.sale_listings)],
+      [r.homes, f.num(homes), t.filters.seenNote[RECENT_DAYS]],
       [r.flat, x.flat_median_price_eur && f.eur(x.flat_median_price_eur), x.flats ? t.mapCount(x.flats) : undefined],
       [r.ppsqm, x.flat_median_ppsqm && f.ppsqm(x.flat_median_ppsqm)],
       [r.house, x.house_median_price_eur && f.eur(x.house_median_price_eur), x.houses ? t.mapCount(x.houses) : undefined],
@@ -83,8 +84,8 @@ function show(m: Metric, v: number | undefined, t: Dict, f: Format): string {
 
 interface View { kind: Kind; metric: Metric; picked: string[] }
 
-function read(search: string): View {
-  const p = new URLSearchParams(search);
+function read(query: string): View {
+  const p = new URLSearchParams(query);
   const kind: Kind = p.get("v") === "districts" ? "districts" : "towns";
   const m = p.get("m") as Metric;
   return { kind, metric: METRICS[kind].includes(m) ? m : "price", picked: p.getAll("t").slice(0, MAX) };
@@ -107,12 +108,17 @@ function Compare({ data }: { data: SiteData }) {
     setQuery(p.size ? `?${p}` : "");
   }, [setQuery]);
 
+  // The count "See homes" will show, not the warehouse's, which goes back further.
+  const homesIn = useMemo(() => {
+    const { homes } = search(data.listings, DEFAULTS, data.meta.last_seen);
+    return (town: string) => homes.filter((l) => l.town === town).length;
+  }, [data]);
   const rows = useMemo(() => {
-    const all = kind === "towns" ? data.towns.map((x) => townRow(x, t, f)) : data.districts.map((x) => districtRow(x, t, f));
+    const all = kind === "towns" ? data.towns.map((x) => townRow(x, homesIn(x.municipality), t, f)) : data.districts.map((x) => districtRow(x, t, f));
     // València has no train time to itself; it is the destination.
     return all.filter((r) => !(metric === "train" && r.id === "valència"))
       .sort((a, b) => (a.value[metric] ?? Infinity) - (b.value[metric] ?? Infinity) || a.name.localeCompare(b.name, "ca"));
-  }, [data, kind, metric, t, f]);
+  }, [data, kind, metric, homesIn, t, f]);
   const known = rows.flatMap((r) => r.value[metric] ?? []);
   const max = Math.max(...known, 0.0001);
   const colour = useMemo(() => quantileColour(known), [known.join()]); // eslint-disable-line
@@ -125,7 +131,7 @@ function Compare({ data }: { data: SiteData }) {
     ...s, picked: s.picked.includes(id) ? s.picked.filter((x) => x !== id) : [...s.picked, id].slice(-MAX),
   })), [set]);
   const chosen = picked.flatMap((id) => rows.find((r) => r.id === id)
-    ?? (kind === "towns" ? data.towns.filter((x) => x.municipality === id).map((x) => townRow(x, t, f)) : []));
+    ?? (kind === "towns" ? data.towns.filter((x) => x.municipality === id).map((x) => townRow(x, homesIn(x.municipality), t, f)) : []));
   const { market } = data.meta;
 
   // The comparison opens above the list; when it is off screen, offer the way to it.

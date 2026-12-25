@@ -72,6 +72,61 @@ test("filters narrow the list, live in the address and survive a reload", async 
   await expect(page.locator(".bar strong")).toHaveText("6 homes");
 });
 
+test("old adverts are hidden until asked for", async ({ page }) => {
+  await page.goto("es/");
+  await expect(page.locator(".bar")).toContainText("vistas en las 2 últimas semanas");
+  await page.getByRole("button", { name: "Más filtros" }).click();
+  await page.getByLabel("Vistas en").selectOption("60");
+  await expect(page.locator(".bar strong")).toHaveText("32 viviendas");
+  await expect(page).toHaveURL(/seen=60/);
+});
+
+test("homes too cheap to believe are set apart, not ranked first", async ({ page }) => {
+  const odd = home(50, { price: 90_000, ppsqm: 1000, score: 99 });
+  await page.route("**/data/listings.json", (r) => r.fulfill({ json: [...LISTINGS, odd] }));
+  await page.goto("es/");
+  await expect(page.locator(".bar strong")).toHaveText("32 viviendas");
+  await expect(page.locator(".list > .card h3").first()).toContainText("150.000");
+  const group = page.locator(".odd-homes");
+  await expect(group.locator(".card")).toBeHidden();
+  await group.getByText("1 vivienda es demasiado barata").click();
+  await group.locator("h3 a").click();
+  await expect(page.getByRole("heading", { name: "Demasiado barata: pregunta por qué" })).toBeVisible();
+  // Coming back, the group is still open.
+  await page.getByRole("link", { name: "Volver a viviendas" }).click();
+  await expect(group.locator(".card")).toBeVisible();
+  await group.getByText("1 vivienda es demasiado barata").click();
+  // Alone in the list it opens by itself, and closes again when the rest come back.
+  await page.getByLabel("Precio máximo").selectOption("100000");
+  await expect(group.locator(".card")).toBeVisible();
+  await page.getByLabel("Precio máximo").selectOption("");
+  await expect(group.locator(".card")).toBeHidden();
+  await page.getByLabel("Ordenar por").selectOption("price");
+  await expect(group).toHaveCount(0);
+  await expect(card(page).locator("h3").first()).toContainText("90.000");
+});
+
+test("savings and income become a maximum price, and never reach the address", async ({ page }) => {
+  await page.goto("es/");
+  await page.getByRole("button", { name: "¿Cuánto puedo pagar?" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Ver estas viviendas" })).toBeDisabled();
+  await dialog.getByLabel("Ahorros").fill("50000");
+  await dialog.getByLabel("Ingresos netos").fill("2400");
+  await dialog.getByLabel("Menor de 35").check();
+  await expect(dialog).toContainText("Hasta 180.000 €");
+  await dialog.getByRole("button", { name: "Ver estas viviendas" }).click();
+  await expect(page.locator(".bar strong")).toHaveText("4 viviendas");
+  expect(new URL(page.url()).search).toBe("?max=180000");
+  await card(page).first().locator("h3 a").click();
+  await expect(page.locator(".costs")).toContainText("Dentro de tu presupuesto de 180.000 €");
+  await expect(page.locator(".costs")).toContainText("(6 %)");
+  // The payment never assumes a bigger loan than the bank gives.
+  await page.getByText("Compararla con tus ahorros e ingresos").click();
+  await page.getByLabel("El banco presta hasta").selectOption("70");
+  await expect(page.locator(".costs")).toContainText("45.000 € de entrada");
+});
+
 test("a place can be picked by name and removed again", async ({ page }) => {
   await page.goto("es/");
   await page.getByRole("button", { name: /Dónde/ }).click();
@@ -85,7 +140,7 @@ test("a place can be picked by name and removed again", async ({ page }) => {
 
 test("a home explains its price, can be saved and keeps its notes", async ({ page }) => {
   await page.goto("es/");
-  await card(page).first().getByRole("link").click();
+  await card(page).first().locator("h3 a").click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("150.000");
   await expect(page.locator(".steps")).toContainText("Medir 90 m²");
   await expect(page.locator(".costs")).toContainText("45.700");
@@ -102,7 +157,7 @@ test("a home explains its price, can be saved and keeps its notes", async ({ pag
 
 test("going back from a home returns to the same search", async ({ page }) => {
   await page.goto("es/?max=200000");
-  await card(page).first().getByRole("link").click();
+  await card(page).first().locator("h3 a").click();
   await page.getByRole("link", { name: "Volver a viviendas" }).click();
   await expect(page).toHaveURL(/\/es\/\?max=200000/);
   await expect(card(page)).toHaveCount(6);
@@ -110,7 +165,7 @@ test("going back from a home returns to the same search", async ({ page }) => {
 
 test("a similar home replaces the one on screen, and the way back is still the list", async ({ page }) => {
   await page.goto("es/?max=200000");
-  await card(page).first().getByRole("link").click();
+  await card(page).first().locator("h3 a").click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("150.000");
   await page.locator(".rows a").first().click();
   await expect(page.getByRole("heading", { level: 1 })).not.toContainText("150.000");

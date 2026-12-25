@@ -31,7 +31,10 @@ import requests
 MAX_HOMES = 10
 # Older than this and the "new" homes are last week's: the scrape did not run.
 MAX_SCRAPE_AGE_DAYS = 3
-RECENT_DAYS = 30
+# The web app's own defaults and limits (web/lib/filters.ts, web/lib/verdict.ts).
+RECENT_DAYS = 14
+SEEN = {7, 14, 30, 60}
+TOO_CHEAP = -0.345
 HIDDEN = {"occupied", "bare_ownership", "auction"}
 
 SQL = """
@@ -46,10 +49,10 @@ SQL = """
 TEXT = {
     "es": {"title": "Viviendas nuevas que encajan contigo", "none": "Nada nuevo esta semana que encaje con tu búsqueda.",
            "more": "y {n} más", "all": "Ver todas", "less": "{p} % menos que similares", "over": "{p} % más que similares",
-           "same": "igual que similares", "needs_work": "a reformar", "ad": "anuncio", "rooms": "hab."},
+           "same": "igual que similares", "needs_work": "a reformar", "too_cheap": "demasiado barata: pregunta por qué", "ad": "anuncio", "rooms": "hab."},
     "en": {"title": "New homes that match your search", "none": "Nothing new this week that matches your search.",
            "more": "and {n} more", "all": "See all", "less": "{p}% less than similar homes", "over": "{p}% more than similar homes",
-           "same": "same as similar homes", "needs_work": "needs work", "ad": "advert", "rooms": "bed"},
+           "same": "same as similar homes", "needs_work": "needs work", "too_cheap": "unusually cheap: ask why", "ad": "advert", "rooms": "bed"},
 }
 
 
@@ -67,7 +70,7 @@ class Search:
     type: str | None = None
     lift: bool = False
     ready: bool = False
-    older: bool = False
+    seen: int = RECENT_DAYS
 
     @classmethod
     def from_link(cls, link: str) -> Search:
@@ -84,12 +87,14 @@ class Search:
         lang = "en" if "/en/" in parts.path else "es"
         root = parts.path.split(f"/{lang}/")[0].rstrip("/")
         kind = q.get("type", [None])[0]
+        seen = number("seen")
         return cls(
             site=f"{parts.scheme}://{parts.netloc}{root}", lang=lang,
             op="rent" if q.get("op") == ["rent"] else "sale", areas=tuple(q.get("in", [])),
             max_price=number("max"), min_rooms=number("rooms"), min_sqm=number("sqm"),
             type=kind if kind in {"apartment", "house", "other"} else None,
-            lift="lift" in q, ready="ready" in q, older="older" in q,
+            lift="lift" in q, ready="ready" in q,
+            seen=int(seen) if seen in SEEN else 60 if "older" in q else RECENT_DAYS,
         )
 
     def matches(self, h: dict, last_seen: date) -> bool:
@@ -104,7 +109,7 @@ class Search:
             and (not self.type or h["type"] == self.type)
             and (not self.lift or h["lift"] is True)
             and (not self.ready or h["condition"] != "needs_work")
-            and (self.older or (last_seen - h["last_seen"]).days <= RECENT_DAYS)
+            and (last_seen - h["last_seen"]).days <= self.seen
         )
 
 
@@ -112,12 +117,21 @@ def new_matches(homes: list[dict], search: Search) -> list[dict]:
     """Homes first seen in the latest scrape, best price first."""
     latest = max(h["last_seen"] for h in homes)
     found = [h for h in homes if h["first_seen"] == latest and search.matches(h, latest)]
-    return sorted(found, key=lambda h: (shaky(h), -h["score"]))
+    return sorted(found, key=lambda h: (too_cheap(h), shaky(h), -h["score"]))
 
 
 def shaky(h: dict) -> bool:
     """Verdicts that must not lead the message; the same rule as web/lib/filters.ts."""
     return bool(h["few_comps"] or h["encumbrance"] or (h["op"] == "sale" and not h["adjusted"]))
+
+
+def gap(h: dict) -> float:
+    return h["ppsqm"] / h["expected_ppsqm"] - 1
+
+
+def too_cheap(h: dict) -> bool:
+    """So far below similar homes that the advert probably leaves something out."""
+    return not h["encumbrance"] and gap(h) < TOO_CHEAP
 
 
 def money(n: float, lang: str) -> str:
@@ -126,13 +140,15 @@ def money(n: float, lang: str) -> str:
 
 def line(h: dict, search: Search) -> str:
     t = TEXT[search.lang]
-    gap = round((h["ppsqm"] / h["expected_ppsqm"] - 1) * 100)
-    verdict = t["same"] if gap == 0 else t["less" if gap < 0 else "over"].format(p=abs(gap))
+    pct = round(gap(h) * 100)
+    verdict = t["same"] if pct == 0 else t["less" if pct < 0 else "over"].format(p=abs(pct))
     place = ", ".join(x.title() for x in (h["barrio"], h["town"]) if x)
     facts = [f"{h['rooms']} {t['rooms']}"] if h["rooms"] else []
     facts += [f"{h['sqm']:.0f} m²", place, verdict]
     if h["condition"] == "needs_work":
         facts.append(t["needs_work"])
+    if too_cheap(h):
+        facts.append(t["too_cheap"])
     home_id = quote(h["listing_pk"].removeprefix("idealista__"))
     page = f"{search.site}/{search.lang}/flat/?id={home_id}"
     return (f'<a href="{html.escape(page)}"><b>{money(h["price"], search.lang)}</b></a> · '
