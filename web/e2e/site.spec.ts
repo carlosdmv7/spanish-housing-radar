@@ -160,6 +160,11 @@ test("the map draws without the basemap and picks an area", async ({ page, isMob
   const canvas = page.locator(".map canvas");
   await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!;
+  if (isMobile) {
+    // The map ends where the tab bar starts, or its controls sit underneath it.
+    const tabs = (await page.locator(".tabs").boundingBox())!;
+    expect(Math.abs(box.y + box.height - tabs.y)).toBeLessThanOrEqual(1);
+  }
   // Paterna's square sits around −0.475, 39.525: sweep its row until a click lands.
   await expect(async () => {
     for (let i = 2; i <= 8; i++) {
