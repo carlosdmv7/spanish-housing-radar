@@ -97,7 +97,7 @@ with c_city:
         # thing the city sets on this page.
         st.markdown(f"**{city.title()}**  \n:small[:gray[Transfer tax is regional]]")
 with c_price:
-    # €180,000 is where València's under-35 transfer-tax cut stops, so the
+    # €180,000 is where València's under-35 transfer-tax cut shrinks, so the
     # opening example shows the one lever most first-time buyers miss.
     price = st.number_input(
         "Price (€)", 30_000, 5_000_000, from_link["price"] or 180_000, 5_000, "%d",
@@ -116,7 +116,7 @@ with c_more, st.popover("Loan terms", icon=":material/tune:", width="stretch"):
     young_first_home = st.toggle(
         "Under 35, first home", value=True,
         help="Several regions cut the transfer tax for this. València charges 6% "
-             "instead of 9% below €180,000.")
+             "up to €180,000 and 8% above, instead of 9%, within an income limit.")
     include_gestoria = st.toggle("Use a gestoría", value=True)
     ltv = st.slider("Share financed (LTV %)", 50, 100, int(MORTGAGE_DEFAULT_LTV))
     years = st.slider("Term (years)", 5, 40, MORTGAGE_DEFAULT_YEARS)
@@ -326,6 +326,8 @@ with st.expander("Where these numbers come from"):
         st.markdown(f"**Transfer tax, {regime.ccaa}** — {costs.itp_rate:.1f}% "
                     f"({costs.itp_reason}). {regime.notes} Source: {regime.source}. "
                     f"Checked {TAX_SOURCES_CONSULTED_ON}.")
+        st.markdown("The tax is charged on the Catastro's **reference value** when that is "
+                    "higher than the price, which matters most for a bargain.")
     else:
         st.markdown(f"**Transfer tax** — no rate on file for {city.title()}, so the "
                     f"{costs.itp_rate:.0f}% national median is used.")

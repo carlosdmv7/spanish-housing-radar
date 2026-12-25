@@ -49,6 +49,8 @@ class ItpRegime:
     young_rate: float | None = None
     young_max_price: float | None = None
     young_max_age: int | None = None
+    # What the same buyer pays above that ceiling, where it is still a relief.
+    young_rate_above: float | None = None
     notes: str = ""
     source: str = ""
 
@@ -89,6 +91,11 @@ class ItpRegime:
                 f"higher band, above €{self.upper_threshold:,.0f}"
             )
 
+        if young_first_home and self.young_rate_above is not None:
+            return self.young_rate_above, (
+                f"reduced rate for a first habitual residence under {self.young_max_age}, "
+                f"above €{self.young_max_price:,.0f}"
+            )
         if young_first_home and self.young_rate is not None:
             return self.general_rate, (
                 "general rate — the reduced band does not reach this price"
@@ -109,12 +116,14 @@ ITP_BY_CCAA: dict[str, ItpRegime] = {
         young_rate=6.0,
         young_max_price=180_000,
         young_max_age=35,
+        young_rate_above=8.0,
         notes=(
-            "The general rate fell from 10% to 9% on 1 June 2026. The 6% band "
-            "also requires an IRPF base under €30,000 (individual) or €47,000 "
-            "(joint), which this tool does not ask for and cannot verify."
+            "The general rate fell from 10% to 9% on 1 June 2026. Under 35, a first "
+            "home pays 6% up to €180,000 and 8% above it, if the buyer's IRPF base "
+            "is within €30,000 (individual) or €47,000 (joint), which this tool "
+            "does not ask for and cannot verify."
         ),
-        source="Generalitat Valenciana, Art. 13 Ley 13/1997 (hisenda.gva.es)",
+        source="Art. 13 Ley 13/1997, consolidated text (boe.es), read 2026-12-25",
     ),
     "madrid, comunidad de": ItpRegime(
         ccaa="Comunidad de Madrid",

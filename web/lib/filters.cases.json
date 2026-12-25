@@ -10,17 +10,23 @@
     { "id": "rental", "town": "valència", "barrio": "russafa", "op": "rent", "price": 1100, "sqm": 75, "rooms": 2 },
     { "id": "occupied", "town": "paterna", "price": 60000, "sqm": 85, "rooms": 3, "encumbrance": "occupied" },
     { "id": "tenant", "town": "paterna", "price": 140000, "sqm": 85, "rooms": 3, "encumbrance": "tenanted" },
-    { "id": "old", "town": "paterna", "price": 130000, "sqm": 85, "rooms": 3, "last_seen": "2026-11-20" }
+    { "id": "old", "town": "paterna", "price": 130000, "sqm": 85, "rooms": 3, "last_seen": "2026-11-20" },
+    { "id": "fortnight", "town": "bétera", "price": 500000, "sqm": 210, "rooms": 5, "last_seen": "2026-12-07" },
+    { "id": "month", "town": "bétera", "price": 510000, "sqm": 210, "rooms": 5, "last_seen": "2026-12-06" }
   ],
   "cases": [
-    { "search": "", "ids": ["flat", "small", "works", "house", "russafa", "city", "tenant"] },
+    { "search": "", "ids": ["flat", "small", "works", "house", "russafa", "city", "tenant", "fortnight"] },
     { "search": "?in=paterna&max=200000&rooms=3", "ids": ["flat", "works", "tenant"] },
     { "search": "?in=paterna&ready=1&older=1", "ids": ["flat", "small", "tenant", "old"] },
     { "search": "?in=val%C3%A8ncia", "ids": ["russafa", "city"] },
-    { "search": "?in=val%C3%A8ncia%2Frussafa&in=b%C3%A9tera", "ids": ["house", "russafa"] },
+    { "search": "?in=val%C3%A8ncia%2Frussafa&in=b%C3%A9tera", "ids": ["house", "russafa", "fortnight"] },
+    { "search": "?in=b%C3%A9tera&seen=7", "ids": ["house"] },
+    { "search": "?in=b%C3%A9tera&seen=30", "ids": ["house", "fortnight", "month"] },
+    { "search": "?in=b%C3%A9tera&seen=999", "ids": ["house", "fortnight"] },
+    { "search": "?in=paterna&ready=1&seen=60", "ids": ["flat", "small", "tenant", "old"] },
     { "search": "?op=rent", "ids": ["rental"] },
     { "search": "?lift=1", "ids": ["flat", "russafa"] },
     { "search": "?type=house&sqm=100", "ids": ["house"] },
-    { "search": "?max=abc&type=castle", "ids": ["flat", "small", "works", "house", "russafa", "city", "tenant"] }
+    { "search": "?max=abc&type=castle", "ids": ["flat", "small", "works", "house", "russafa", "city", "tenant", "fortnight"] }
   ]
 }

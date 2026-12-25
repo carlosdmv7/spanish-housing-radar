@@ -135,7 +135,7 @@ solid = barrios[barrios["listings"] >= MIN_LISTINGS]
 m1, m2, m3, m4 = st.columns(4)
 m1.metric(f"Flats for sale in {place}", f"{scored:,}",
           help="Every one scored against comparable flats nearby.")
-m2.metric("Great deals this month", f"{int(kpis['great_deals']):,}",
+m2.metric("Great deals now", f"{int(kpis['great_deals']):,}",
           help="Score of 75 or more, and seen on the portal in the last "
                f"{RECENT_DAYS} days.")
 m3.metric("Barrios with a solid benchmark", f"{len(solid):,}",
@@ -160,7 +160,7 @@ with map_col:
         st.info(f"No barrio in {place} has {MIN_LISTINGS}+ listings yet.")
 
 with deals_col:
-    st.markdown("#### Best deals seen this month")
+    st.markdown("#### Best deals now")
     if deals.empty:
         st.info("No recent listing is scored against its own barrio yet.")
     for d in deals.itertuples():

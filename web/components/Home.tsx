@@ -37,13 +37,18 @@ export function gapText(l: Listing, t: Dict, f: Format): string {
   return Math.abs(g) < 0.01 ? t.gapSame(!!l.adjusted) : t.gapLine(f.pct(g), g < 0, !!l.adjusted);
 }
 
+/** The verdict in words. Far too cheap is a question to ask, not a very good price. */
+export function verdictOf(l: Listing, t: Dict): { label: string; tone: string } {
+  return tooCheap(l) ? { label: t.tooCheap, tone: "odd" } : { label: t.tier[l.tier], tone: l.tier };
+}
+
 /** Where the price falls against similar homes: left is cheaper, ±40% wide. */
 export function Gauge({ l, large }: { l: Listing; large?: boolean }) {
   const { t } = useLang();
   const at = 50 + Math.max(-1, Math.min(1, gap(l) / 0.4)) * 50;
   const from = Math.min(at, 50);
   return (
-    <div className={`gauge ${l.tier}${large ? " large" : ""}`} aria-hidden="true">
+    <div className={`gauge ${tooCheap(l) ? "odd" : l.tier}${large ? " large" : ""}`} aria-hidden="true">
       <div className="track">
         <i className="span" style={{ left: `${from}%`, width: `${Math.abs(at - 50)}%` }} />
         <i className="mid" />
@@ -80,7 +85,6 @@ export function Flags({ l }: { l: Listing }) {
       {l.encumbrance && <span className="flag alarm">{t.encumbrance[l.encumbrance] ?? l.encumbrance}</span>}
       {l.condition && <span className={`flag${l.condition === "needs_work" ? " alarm" : ""}`}>{t.condition[l.condition]}</span>}
       {l.previous_price && l.previous_price > l.price && <span className="flag">{t.priceDrop(f.eur(l.previous_price))}</span>}
-      {tooCheap(l) && <span className="flag alarm">{t.tooCheap}</span>}
       {l.few_comps && <span className="flag quiet">{t.fewComps}</span>}
     </>
   );
@@ -93,6 +97,7 @@ export function Price({ l }: { l: Listing }) {
 
 export function HomeCard({ l }: { l: Listing }) {
   const { lang, t, f } = useLang();
+  const verdict = verdictOf(l, t);
   return (
     <article className="card">
       <div className="card-head">
@@ -106,10 +111,12 @@ export function HomeCard({ l }: { l: Listing }) {
       ) : (
         <>
           <Gauge l={l} />
-          <p className="verdict"><strong className={l.tier}>{t.tier[l.tier]}</strong> {gapText(l, t, f)}</p>
+          <p className="verdict"><strong className={verdict.tone}>{verdict.label}</strong> {gapText(l, t, f)}</p>
         </>
       )}
-      <p className="flags"><Flags l={l} /><span className="quiet">{t.seen(f.date(l.last_seen))}</span></p>
+      <p className="flags"><Flags l={l} /></p>
+      <p className="card-foot"><span>{t.seen(f.date(l.last_seen))}</span>
+        <a href={l.url} target="_blank" rel="noreferrer" title={t.photosHint}>{t.photos} <Icon name="out" /></a></p>
     </article>
   );
 }

@@ -1,5 +1,5 @@
 import type { HomeType, Listing, Op } from "./types";
-import { gap } from "./verdict";
+import { gap, tooCheap } from "./verdict";
 
 export const SORTS = ["value", "price", "ppsqm", "newest"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -14,14 +14,18 @@ export interface Filters {
   lift: boolean;
   /** Hide homes that need work. */
   ready: boolean;
-  /** Include homes not seen for over RECENT_DAYS. */
-  older: boolean;
+  /** Seen in the last this many days. */
+  seen: Seen;
   sort: Sort;
 }
 
-export const RECENT_DAYS = 30;
+/** One, two, four scrapes; and 60, all the warehouse keeps (ADR-0009). */
+export const SEEN = [7, 14, 30, 60] as const;
+export type Seen = (typeof SEEN)[number];
+/** config.py's RECENT_DAYS and alert.py's default are the same number (ADR-0020). */
+export const RECENT_DAYS: Seen = 14;
 export const DEFAULTS: Filters = {
-  op: "sale", areas: [], lift: false, ready: false, older: false, sort: "value",
+  op: "sale", areas: [], lift: false, ready: false, seen: RECENT_DAYS, sort: "value",
 };
 /** Not a normal purchase: someone lives there, or it is not the whole ownership. */
 const HIDDEN = new Set(["occupied", "bare_ownership", "auction"]);
@@ -36,6 +40,7 @@ export function parse(search: string): Filters {
   const p = new URLSearchParams(search);
   const type = p.get("type");
   const sort = p.get("sort") as Sort;
+  const seen = Number(p.get("seen")) as Seen;
   return {
     op: p.get("op") === "rent" ? "rent" : "sale",
     areas: p.getAll("in"),
@@ -45,7 +50,8 @@ export function parse(search: string): Filters {
     type: type === "apartment" || type === "house" || type === "other" ? type : undefined,
     lift: p.has("lift"),
     ready: p.has("ready"),
-    older: p.has("older"),
+    // "older" is how links made before December 2026 asked for everything.
+    seen: SEEN.includes(seen) ? seen : p.has("older") ? 60 : RECENT_DAYS,
     sort: SORTS.includes(sort) ? sort : "value",
   };
 }
@@ -60,7 +66,7 @@ export function serialise(f: Filters): string {
   if (f.type) p.set("type", f.type);
   if (f.lift) p.set("lift", "1");
   if (f.ready) p.set("ready", "1");
-  if (f.older) p.set("older", "1");
+  if (f.seen !== RECENT_DAYS) p.set("seen", String(f.seen));
   if (f.sort !== "value") p.set("sort", f.sort);
   const s = p.toString();
   return s ? `?${s}` : "";
@@ -82,7 +88,7 @@ export function matchesHome(l: Listing, f: Filters, lastSeen: string): boolean {
     && (!f.type || l.type === f.type)
     && (!f.lift || l.lift === true)
     && (!f.ready || l.condition !== "needs_work")
-    && (f.older || daysBetween(l.last_seen, lastSeen) <= RECENT_DAYS);
+    && daysBetween(l.last_seen, lastSeen) <= f.seen;
 }
 
 /**
@@ -92,8 +98,11 @@ export function matchesHome(l: Listing, f: Filters, lastSeen: string): boolean {
 export const shaky = (l: Listing) =>
   !!l.few_comps || !!l.encumbrance || (l.op === "sale" && !l.adjusted);
 
+/** Sound verdicts, then shaky ones, then those too cheap to be the whole story. */
+const trust = (l: Listing) => (tooCheap(l) ? 2 : shaky(l) ? 1 : 0);
+
 const ORDER: Record<Sort, (a: Listing, b: Listing) => number> = {
-  value: (a, b) => Number(shaky(a)) - Number(shaky(b)) || b.score - a.score || gap(a) - gap(b),
+  value: (a, b) => trust(a) - trust(b) || b.score - a.score || gap(a) - gap(b),
   price: (a, b) => a.price - b.price,
   ppsqm: (a, b) => a.ppsqm - b.ppsqm,
   newest: (a, b) => (b.first_seen ?? "").localeCompare(a.first_seen ?? "") || b.score - a.score,

@@ -42,9 +42,10 @@ def test_only_homes_first_seen_in_the_latest_scrape_are_new():
     homes = [home(listing_pk="old", first_seen=date(2026, 12, 14)), home(listing_pk="new"),
              home(listing_pk="better", score=90.0),
              home(listing_pk="guess", score=99.0, few_comps=True),
+             home(listing_pk="odd", score=100.0, ppsqm=1500.0),
              home(listing_pk="studio", score=98.0, type="other", adjusted=False)]
     found = alert.new_matches(homes, alert.Search.from_link(SITE))
-    assert [h["listing_pk"] for h in found] == ["better", "new", "guess", "studio"]
+    assert [h["listing_pk"] for h in found] == ["better", "new", "guess", "studio", "odd"]
 
 
 def test_message_links_to_the_site_and_escapes_html():
@@ -54,6 +55,12 @@ def test_message_links_to_the_site_and_escapes_html():
     assert "20 % menos que similares" in text
     assert "200.000 €" in text
     assert "a=1&amp;b=2" in text and "a=1&b=2" not in text
+
+
+def test_a_home_too_cheap_to_believe_says_so():
+    search = alert.Search.from_link(SITE)
+    assert "pregunta por qué" in alert.message([home(ppsqm=1500.0)], search, SITE)
+    assert "pregunta por qué" not in alert.message([home()], search, SITE)
 
 
 def test_long_weeks_are_cut_and_quiet_weeks_say_so():

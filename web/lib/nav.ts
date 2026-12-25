@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
  * The list a home was opened from, for its "back to homes" link. In memory: a home
  * opened from a shared link has no list behind it, whatever the tab's history says.
  */
-export const list = { search: "", shown: 0, justLeft: false };
+export const list = { search: "", shown: 0, odd: false, justLeft: false };
 
 /**
  * The query string as state. The address is the truth; this is a copy that changes

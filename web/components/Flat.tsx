@@ -2,14 +2,16 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { costOfBuying, DEFAULT_PLAN, type BuyingPlan } from "@/lib/finance";
+import { budget, costOfBuying, depositFor, taxOn, UPKEEP } from "@/lib/finance";
 import { daysBetween, RECENT_DAYS } from "@/lib/filters";
 import { placeName } from "@/lib/format";
 import { list } from "@/lib/nav";
+import { usePlan } from "@/lib/plan";
 import type { Listing, SiteData } from "@/lib/types";
 import { useSaved } from "@/lib/saved";
 import { comparables, expectedPrice, peers, rentEstimate, steps, tooCheap } from "@/lib/verdict";
-import { facts, Flags, gapText, Gauge, Price, SaveButton, scopeName, where } from "./Home";
+import { floorTo1000, MoneyFields } from "./Budget";
+import { facts, Flags, gapText, Gauge, Price, SaveButton, scopeName, verdictOf, where } from "./Home";
 import { Histogram } from "./Histogram";
 import { Icon } from "./Icon";
 import { NotesForm } from "./Saved";
@@ -76,7 +78,7 @@ function Body({ l, data }: { l: Listing; data: SiteData }) {
           <p className="notice">{t.flat.encumbered(t.encumbrance[l.encumbrance] ?? l.encumbrance)}</p>
         ) : (
           <>
-            <h2 className={l.tier}>{t.tier[l.tier]}</h2>
+            <h2 className={verdictOf(l, t).tone}>{verdictOf(l, t).label}</h2>
             <p className="big">{gapText(l, t, f)}</p>
             <Gauge l={l} large />
           </>
@@ -132,30 +134,40 @@ function Body({ l, data }: { l: Listing; data: SiteData }) {
   );
 }
 
-const PLAN_KEY = "housing-radar:plan:v1";
+/** Where to look up the value the tax may be charged on. */
+const REFERENCE_VALUE = "https://www1.sedecatastro.gob.es/Accesos/SECAccvr.aspx";
 
 function Costs({ l, all }: { l: Listing; all: Listing[] }) {
   const { lang, t, f } = useLang();
   const percent = lang === "es" ? " %" : "%";
-  const [plan, setPlan] = useState<BuyingPlan>(() => {
-    try { return { ...DEFAULT_PLAN, ...JSON.parse(localStorage.getItem(PLAN_KEY) ?? "{}") }; } catch { return DEFAULT_PLAN; }
-  });
-  // Your savings and age do not change from one home to the next.
-  useEffect(() => { try { localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch { /* optional */ } }, [plan]);
-  const c = costOfBuying(l.price, plan);
+  const [plan, change] = usePlan();
+  // Community fees belong to the building, so this one is not remembered.
+  const [upkeep, setUpkeep] = useState(l.type === "house" ? UPKEEP.house : UPKEEP.flat);
+  const least = 100 - plan.bankPct;
+  const depositPct = Math.max(plan.depositPct, least);
+  const c = costOfBuying(l.price, { ...plan, depositPct });
+  const limit = budget(plan);
+  // The rounded figure is the one shown and the one the list filters by.
+  const most = limit && floorTo1000(limit.price);
   const rent = useMemo(() => rentEstimate(l, all), [l, all]);
-  const slider = (key: "depositPct" | "years" | "rate", label: string, min: number, max: number, step: number, unit: string) => (
+  // Only worth a figure when the official value could plausibly be above the price.
+  const similar = Math.round(expectedPrice(l) / 1000) * 1000;
+  const mayCostMore = !l.encumbrance && similar > l.price * 1.1;
+  const slider = (label: string, value: number, set: (v: number) => void, [min, max, step]: [number, number, number], shown: string) => (
     <label className="slider">
-      <span>{label}</span><output>{f.one(plan[key])}{unit}</output>
-      <input type="range" min={min} max={max} step={step} value={plan[key]}
-        onChange={(e) => setPlan({ ...plan, [key]: Number(e.target.value) })} />
+      <span>{label}</span><output>{shown}</output>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => set(Number(e.target.value))} />
     </label>
   );
   return (
     <section className="panel costs">
       <h2>{t.flat.cost}</h2>
+      {limit && most !== undefined && (l.price <= most
+        ? <p className="notice good">{t.budget.within(f.eur(most), f.pct(Math.ceil(depositFor(l.price, plan, limit)) / 100))}</p>
+        : <p className="notice">{t.budget.over(f.eur(l.price - most), f.eur(most))} {t.budget.limit[limit.limit]}</p>)}
       <dl className="figures">
-        <div className="lead"><dt>{t.flat.monthly}</dt><dd>{f.eur(Math.round(c.monthly))}</dd></div>
+        <div className="lead"><dt>{t.flat.monthly}</dt><dd>{f.eur(Math.round(c.monthly))}</dd>
+          <dd className="fine">{t.flat.upkeepNote(f.eur(upkeep), f.eur(Math.round(c.monthly) + upkeep))}</dd></div>
         <div className="lead"><dt>{t.flat.cash}</dt><dd>{f.eur(Math.round(c.cash))}</dd>
           <dd className="fine">{t.flat.cashNote(f.eur(c.deposit), f.eur(c.tax), f.num(c.taxRate), f.eur(c.fees))}</dd></div>
         <div><dt>{t.flat.income}</dt><dd>{f.eur(Math.round(c.incomeNeeded / 10) * 10)}</dd>
@@ -163,12 +175,21 @@ function Costs({ l, all }: { l: Listing; all: Listing[] }) {
         {rent && <div><dt>{t.flat.rentInstead(rent.homes, placeName(rent.scope === "district" ? l.district! : l.town))}</dt>
           <dd>{f.eur(Math.round(rent.monthly / 10) * 10)}<small>{t.perMonth}</small></dd></div>}
       </dl>
-      {slider("depositPct", t.flat.deposit, 10, 100, 5, percent)}
-      {slider("years", t.flat.years, 5, 30, 1, "")}
-      {slider("rate", t.flat.rate, 1, 6, 0.1, percent)}
+      {slider(t.flat.deposit, depositPct, (v) => change({ depositPct: v }), [least, 100, 5], `${f.num(depositPct)}${percent}`)}
+      {slider(t.flat.years, plan.years, (years) => change({ years }), [5, 30, 1], f.num(plan.years))}
+      {slider(t.flat.rate, plan.rate, (rate) => change({ rate }), [1, 6, 0.1], `${f.one(plan.rate)}${percent}`)}
+      {slider(t.flat.upkeep, upkeep, setUpkeep, [0, 600, 10], f.eur(upkeep) + t.perMonth)}
+      <p className="fine">{t.flat.upkeepHint}</p>
       <label className="check"><input type="checkbox" checked={plan.young}
-        onChange={(e) => setPlan({ ...plan, young: e.target.checked })} />
+        onChange={(e) => change({ young: e.target.checked })} />
         <span>{t.flat.young}<br /><small className="fine">{t.flat.youngNote}</small></span></label>
+      <details>
+        <summary>{t.budget.set}</summary>
+        <MoneyFields plan={plan} change={change} />
+      </details>
+      <p className={mayCostMore ? "notice" : "fine"}>{t.flat.reference}{" "}
+        {mayCostMore && <>{t.flat.referenceIf(f.eur(similar), f.eur(taxOn(similar, plan.young)))} </>}
+        <a href={REFERENCE_VALUE} target="_blank" rel="noreferrer">{t.flat.referenceLink}</a></p>
       <p className="fine">{t.flat.costNote}</p>
     </section>
   );

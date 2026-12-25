@@ -60,15 +60,20 @@ class TestReducedAndTieredRates:
         assert c.itp_rate == 6.0
         assert "first habitual residence" in c.itp_reason
 
-    def test_the_reduced_rate_stops_at_its_price_ceiling(self):
-        # €180,000 is the Valencian ceiling; a euro over and the relief is gone.
+    def test_above_the_ceiling_the_relief_shrinks_instead_of_ending(self):
+        # Art. 13.Dos.2: a euro over €180,000 pays 8%, not the general 9%.
         c = purchase_costs(
             180_001, ltv_pct=80, ine_region="comunitat valenciana",
             young_first_home=True,
         )
-        assert c.itp_rate == 9.0
-        # And it says why, rather than silently showing a number that does not
-        # match what the buyer expected.
+        assert c.itp_rate == 8.0
+        assert "above €180,000" in c.itp_reason
+
+    def test_a_region_whose_relief_ends_at_the_ceiling_says_why(self):
+        c = purchase_costs(
+            100_001, ltv_pct=80, ine_region="aragón", young_first_home=True,
+        )
+        assert c.itp_rate == 8.0
         assert "does not reach this price" in c.itp_reason
 
     def test_the_upper_band_applies_above_its_threshold(self):

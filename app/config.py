@@ -151,5 +151,5 @@ DBT_DOCS_URL = "https://carlosdmv7.github.io/spanish-housing-radar/"
 PAGE_ICON  = str(Path(__file__).parent / "assets" / "favicon.png")
 
 # A listing the scraper has not seen for longer than this is kept in every
-# benchmark but left out of what the app calls a current deal (ADR-0015).
-RECENT_DAYS = 30
+# benchmark but left out of what the app calls a current deal (ADR-0015, ADR-0020).
+RECENT_DAYS = 14
