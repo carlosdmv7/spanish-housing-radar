@@ -1,13 +1,14 @@
 import { describe, expect, test } from "vitest";
 import filterCases from "./filters.cases.json";
 import cases from "./finance.cases.json";
-import { budget, costOfBuying, DEFAULT_PLAN, depositFor } from "./finance";
+import rentCases from "./rent.cases.json";
+import { budget, buyOrRent, costOfBuying, DEFAULT_PLAN, depositFor, discounted, HORIZON } from "./finance";
 import { DEFAULTS, parse, search, serialise } from "./filters";
 import { formatters, placeName } from "./format";
 import { decode } from "./saved";
 import { quantileColour, RAMP } from "./scale";
 import type { Listing } from "./types";
-import { areaPrices, comparables, gap, rentEstimate, steps } from "./verdict";
+import { areaPrices, comparables, gap, rentEstimate, rentFromPrice, steps } from "./verdict";
 
 const home = (over: Partial<Listing> = {}): Listing => ({
   id: "1", area: "valència/russafa", url: "https://example.test/1", town: "valència",
@@ -21,6 +22,39 @@ test.each(cases)("buying costs match the Python app: $price at $rate%, young=$yo
   const got = costOfBuying(plan.price, plan);
   expect(got.taxRate).toBe(want.taxRate);
   for (const k of ["tax", "fees", "cash", "monthly"] as const) expect(got[k]).toBeCloseTo(want[k], 1);
+});
+
+// Answers of the Python model this one replaced, which had no upkeep and stopped when
+// the loan did. It let the renter go into debt instead of the buyer saving the
+// difference, so the two agree on the gap and on the year, not on each figure.
+test.each(rentCases.buyOrRent)("buy or rent matches the first model: $price, rent $rent, $investPct% against $growthPct%", (c) => {
+  const { years } = buyOrRent(c.price, c, { ...c, upkeep: 0 });
+  expect(years).toHaveLength(HORIZON);
+  for (const [year, gap] of c.expect.gap as [number, number][]) {
+    const at = years[year - 1]!;
+    expect(Math.abs(at.buy - at.rent - gap)).toBeLessThan(15);
+  }
+  const behind = years.slice(0, c.expect.within).findLastIndex((x) => x.buy < x.rent);
+  expect(behind + 1 < c.expect.within ? behind + 2 : null).toBe(c.expect.from);
+});
+test("a town's rent is guessed from València's rents and prices, for flats only", () => {
+  const all = Array.from({ length: 8 }, (_, i) => [home({ id: `s${i}`, ppsqm: 3000 }), home({ id: `r${i}`, op: "rent", ppsqm: 15 })]).flat();
+  const flat = home({ town: "paterna", area: "paterna", sqm: 100, expected_ppsqm: 2000 });
+  expect(rentFromPrice(flat, all)!.yearly).toBeCloseTo(0.06);
+  expect(rentFromPrice(flat, all)!.monthly).toBeCloseTo(1000);
+  expect(rentFromPrice({ ...flat, type: "house" }, all)).toBeUndefined();
+  expect(rentFromPrice(flat, all.slice(2))).toBeUndefined();
+});
+test("owning's other costs push the year back, and nobody ends up below zero", () => {
+  const o = { rent: 1100, investPct: 7, growthPct: 2 };
+  const free = buyOrRent(250_000, DEFAULT_PLAN, { ...o, upkeep: 0 }), real = buyOrRent(250_000, DEFAULT_PLAN, { ...o, upkeep: 240 });
+  expect(real.from!).toBeGreaterThan(free.from!);
+  expect(Math.min(...real.years.flatMap((y) => [y.buy, y.rent]))).toBeGreaterThan(0);
+  expect(buyOrRent(250_000, DEFAULT_PLAN, { ...o, upkeep: 240, growthPct: -3 }).from).toBeUndefined();
+});
+test.each(rentCases.discounts)("bank discounts match the first model: $loan at $rate%", ({ loan, chosen, expect: want, ...plan }) => {
+  const got = discounted(loan, plan, chosen);
+  for (const k of ["rate", "saves", "costs", "net"] as const) expect(Math.abs(got[k] - want[k])).toBeLessThan(0.02);
 });
 
 // orchestration/alert.py reads the same links, so it must pick the same homes.

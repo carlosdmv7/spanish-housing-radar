@@ -16,6 +16,8 @@ const LISTINGS = [
   home(41, { op: "rent", price: 900, ppsqm: 10, area_ppsqm: 12, expected_ppsqm: 12, adjusted: undefined }),
   home(42, { encumbrance: "occupied", price: 40_000 }),
   home(43, { last_seen: "2026-11-01", price: 41_000 }),
+  // Enough rentals in one town to suggest a rent there: 10 €/m².
+  ...Array.from({ length: 8 }, (_, i) => home(70 + i, { op: "rent", price: 900, ppsqm: 10, area_ppsqm: 10, expected_ppsqm: 10, adjusted: undefined, tier: "fair" })),
 ];
 const town = (municipality: string, over: Partial<Town> = {}): Town => ({
   municipality, lat: 39.5, lon: -0.44, km_to_valencia: 6.8, flood_share: 0.032, flood_share_severe: 0.03,
@@ -38,7 +40,8 @@ const shapes = (key: string, names: string[]) => ({
 });
 const FILES: Record<string, unknown> = {
   "listings.json": LISTINGS, "meta.json": META,
-  "areas.json": { towns: [town("paterna"), town("bétera", { rail_minutes: undefined, flat_median_ppsqm: 1644 }), town("valència")], districts: [] },
+  "areas.json": { towns: [town("paterna"), town("bétera", { rail_minutes: undefined, flat_median_ppsqm: 1644 }), town("valència")], districts: [],
+    trend: Array.from({ length: 20 }, (_, i) => ({ period: new Date(Date.UTC(2021, 12 + i * 3, 0)).toISOString().slice(0, 10), index: 80 + i * 2 })) },
   "towns.geojson": shapes("municipality", ["paterna", "bétera", "valència"]),
   "barrios.geojson": shapes("name", ["russafa"]),
 };
@@ -155,6 +158,51 @@ test("a home explains its price, can be saved and keeps its notes", async ({ pag
   await expect(page.getByLabel("Estado")).toHaveValue("visited");
 });
 
+test("buying is compared with renting a similar home", async ({ page }) => {
+  await page.goto("es/flat/?id=1005");
+  const panel = page.locator(".rent-or-buy");
+  await expect(panel.getByLabel(/Alquiler al mes/)).toHaveValue("900");
+  const verdict = panel.locator(".big");
+  await expect(verdict).toContainText(/si te quedas \d+ años o más/);
+  const before = await verdict.textContent();
+  await panel.getByLabel(/Alquiler al mes/).fill("1500");
+  await expect(verdict).not.toHaveText(before!);
+  await panel.getByRole("slider", { name: /Años que te quedarías/ }).fill("20");
+  await expect(panel).toContainText("Al cabo de 20 años");
+  await expect(panel.locator(".lines-read")).toContainText("Año 20");
+  // The loan is the one set in the costs panel, and the years are remembered.
+  await page.locator(".costs").getByRole("slider", { name: "Interés" }).fill("6");
+  await page.reload();
+  await expect(panel).toContainText("Al cabo de 20 años");
+  await expect(panel.locator(".lines tbody tr")).toHaveCount(30);
+});
+
+test("without rentals nearby it asks for a rent, and hides the verdict until then", async ({ page }) => {
+  await page.goto("es/flat/?id=1040");
+  const panel = page.locator(".rent-or-buy");
+  await expect(panel).toContainText("Escribe un alquiler");
+  await expect(panel.locator(".lines")).toHaveCount(0);
+  await panel.getByLabel(/Alquiler al mes/).pressSequentially("800");
+  await expect(panel.locator(".lines")).toBeVisible();
+});
+
+test("a bank discount counts what its products cost", async ({ page }) => {
+  await page.goto("es/flat/?id=1000");
+  await page.getByText("¿Compensan las bonificaciones del banco?").click();
+  const box = page.locator(".discounts");
+  await expect(box).toContainText("2,65 %");
+  await expect(box.locator(".notice")).toContainText("Compensa");
+  await box.getByRole("checkbox", { name: "Seguro de vida" }).check();
+  const cost = box.getByLabel("Seguro de vida: Cuesta al año");
+  await cost.fill("900");
+  await expect(box.locator(".notice")).toContainText("No compensa");
+  const cut = box.getByLabel("Seguro de vida: Baja el interés");
+  await cut.fill("");
+  await cut.pressSequentially("0.75");
+  await expect(cut).toHaveValue("0.75");
+  await expect(box).toContainText("1,9 %");
+});
+
 test("going back from a home returns to the same search", async ({ page }) => {
   await page.goto("es/?max=200000");
   await card(page).first().locator("h3 a").click();
@@ -207,6 +255,14 @@ test("towns can be compared and lead to their homes", async ({ page }) => {
   await expect(page).toHaveURL(/m=train&t=paterna&t=b%C3%A9tera/);
   await page.locator(".compare").getByRole("link").first().click();
   await expect(page.locator(".bar strong")).toHaveText("30 viviendas");
+});
+
+test("areas show how official prices have moved", async ({ page }) => {
+  await page.goto("es/areas/");
+  await expect(page.locator(".trend h2")).toContainText("Cómo han cambiado");
+  await expect(page.locator(".trend figcaption")).toHaveText("Cambio desde diciembre de 2021");
+  await expect(page.locator(".lines-read")).toContainText("+48 %");
+  await expect(page.locator(".trend")).toContainText("12,9 %");
 });
 
 test("the map draws without the basemap and picks an area", async ({ page, isMobile }) => {

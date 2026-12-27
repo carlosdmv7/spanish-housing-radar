@@ -2,21 +2,24 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { budget, costOfBuying, depositFor, taxOn, UPKEEP } from "@/lib/finance";
+import { budget, costOfBuying, depositFor, taxOn, UPKEEP, type BuyingPlan } from "@/lib/finance";
 import { daysBetween, RECENT_DAYS } from "@/lib/filters";
 import { placeName } from "@/lib/format";
 import { list } from "@/lib/nav";
 import { usePlan } from "@/lib/plan";
 import type { Listing, SiteData } from "@/lib/types";
 import { useSaved } from "@/lib/saved";
-import { comparables, expectedPrice, peers, rentEstimate, steps, tooCheap } from "@/lib/verdict";
+import { comparables, expectedPrice, peers, rentEstimate, rentFromPrice, steps, tooCheap } from "@/lib/verdict";
 import { floorTo1000, MoneyFields } from "./Budget";
+import { BuyOrRent } from "./BuyOrRent";
+import { Discounts } from "./Discounts";
 import { facts, Flags, gapText, Gauge, Price, SaveButton, scopeName, verdictOf, where } from "./Home";
 import { Histogram } from "./Histogram";
 import { Icon } from "./Icon";
 import { NotesForm } from "./Saved";
 import { ShareButton } from "./ShareButton";
 import { Footer, useLang, WithData } from "./Shell";
+import { Slider } from "./Slider";
 
 export function Flat() {
   return <WithData>{(d) => <Detail data={d} />}</WithData>;
@@ -56,6 +59,13 @@ function Body({ l, data }: { l: Listing; data: SiteData }) {
   const near = useMemo(() => comparables(l, data.listings), [l, data]);
   const spread = useMemo(() => peers(l, data.listings).map((o) => o.ppsqm), [l, data]);
   const town = data.towns.find((x) => x.municipality === l.town);
+  // The costs and the buy-or-rent panels answer for the same loan and the same home.
+  const [stored, change] = usePlan();
+  const plan = { ...stored, depositPct: Math.max(stored.depositPct, 100 - stored.bankPct) };
+  // Community fees belong to the building, so this one is not remembered.
+  const [upkeep, setUpkeep] = useState(l.type === "house" ? UPKEEP.house : UPKEEP.flat);
+  const rental = useMemo(() => rentEstimate(l, data.listings), [l, data]);
+  const rough = useMemo(() => (rental ? undefined : rentFromPrice(l, data.listings)), [rental, l, data]);
   const stale = daysBetween(l.last_seen, data.meta.last_seen) > RECENT_DAYS;
 
   return (
@@ -107,9 +117,10 @@ function Body({ l, data }: { l: Listing; data: SiteData }) {
           {spread.length >= 8 && <Histogram values={spread} mark={l.ppsqm} rent={rent} label={t.flat.spread(spread.length, scope)} />}
           <p className="fine">{t.flat.limits}</p>
         </section>
-        {!rent && <Costs l={l} all={data.listings} />}
+        {!rent && <Costs {...{ l, plan, change, upkeep, setUpkeep, rental }} />}
         {saved && <section className="panel"><h2>{t.flat.yourNotes}</h2><NotesForm id={l.id} saved={saved} /></section>}
       </div>
+      {!rent && !l.encumbrance && <BuyOrRent price={l.price} plan={plan} change={change} upkeep={upkeep} suggested={(rental ?? rough)?.monthly} rough={rough?.yearly} />}
 
       <section className="panel">
         <h2>{t.flat.nearby}</h2>
@@ -137,28 +148,26 @@ function Body({ l, data }: { l: Listing; data: SiteData }) {
 /** Where to look up the value the tax may be charged on. */
 const REFERENCE_VALUE = "https://www1.sedecatastro.gob.es/Accesos/SECAccvr.aspx";
 
-function Costs({ l, all }: { l: Listing; all: Listing[] }) {
+interface CostsProps {
+  l: Listing;
+  plan: BuyingPlan;
+  change: (patch: Partial<BuyingPlan>) => void;
+  upkeep: number;
+  setUpkeep: (v: number) => void;
+  rental: ReturnType<typeof rentEstimate>;
+}
+
+function Costs({ l, plan, change, upkeep, setUpkeep, rental }: CostsProps) {
   const { lang, t, f } = useLang();
   const percent = lang === "es" ? " %" : "%";
-  const [plan, change] = usePlan();
-  // Community fees belong to the building, so this one is not remembered.
-  const [upkeep, setUpkeep] = useState(l.type === "house" ? UPKEEP.house : UPKEEP.flat);
   const least = 100 - plan.bankPct;
-  const depositPct = Math.max(plan.depositPct, least);
-  const c = costOfBuying(l.price, { ...plan, depositPct });
+  const c = costOfBuying(l.price, plan);
   const limit = budget(plan);
   // The rounded figure is the one shown and the one the list filters by.
   const most = limit && floorTo1000(limit.price);
-  const rent = useMemo(() => rentEstimate(l, all), [l, all]);
   // Only worth a figure when the official value could plausibly be above the price.
   const similar = Math.round(expectedPrice(l) / 1000) * 1000;
   const mayCostMore = !l.encumbrance && similar > l.price * 1.1;
-  const slider = (label: string, value: number, set: (v: number) => void, [min, max, step]: [number, number, number], shown: string) => (
-    <label className="slider">
-      <span>{label}</span><output>{shown}</output>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => set(Number(e.target.value))} />
-    </label>
-  );
   return (
     <section className="panel costs">
       <h2>{t.flat.cost}</h2>
@@ -172,13 +181,13 @@ function Costs({ l, all }: { l: Listing; all: Listing[] }) {
           <dd className="fine">{t.flat.cashNote(f.eur(c.deposit), f.eur(c.tax), f.num(c.taxRate), f.eur(c.fees))}</dd></div>
         <div><dt>{t.flat.income}</dt><dd>{f.eur(Math.round(c.incomeNeeded / 10) * 10)}</dd>
           <dd className="fine">{t.flat.incomeNote}</dd></div>
-        {rent && <div><dt>{t.flat.rentInstead(rent.homes, placeName(rent.scope === "district" ? l.district! : l.town))}</dt>
-          <dd>{f.eur(Math.round(rent.monthly / 10) * 10)}<small>{t.perMonth}</small></dd></div>}
+        {rental && <div><dt>{t.flat.rentInstead(rental.homes, placeName(rental.scope === "district" ? l.district! : l.town))}</dt>
+          <dd>{f.eur(Math.round(rental.monthly / 10) * 10)}<small>{t.perMonth}</small></dd></div>}
       </dl>
-      {slider(t.flat.deposit, depositPct, (v) => change({ depositPct: v }), [least, 100, 5], `${f.num(depositPct)}${percent}`)}
-      {slider(t.flat.years, plan.years, (years) => change({ years }), [5, 30, 1], f.num(plan.years))}
-      {slider(t.flat.rate, plan.rate, (rate) => change({ rate }), [1, 6, 0.1], `${f.one(plan.rate)}${percent}`)}
-      {slider(t.flat.upkeep, upkeep, setUpkeep, [0, 600, 10], f.eur(upkeep) + t.perMonth)}
+      <Slider label={t.flat.deposit} value={plan.depositPct} range={[least, 100, 5]} shown={`${f.num(plan.depositPct)}${percent}`} onChange={(depositPct) => change({ depositPct })} />
+      <Slider label={t.flat.years} value={plan.years} range={[5, 30, 1]} shown={f.num(plan.years)} onChange={(years) => change({ years })} />
+      <Slider label={t.flat.rate} value={plan.rate} range={[1, 6, 0.1]} shown={`${f.one(plan.rate)}${percent}`} onChange={(rate) => change({ rate })} />
+      <Slider label={t.flat.upkeep} value={upkeep} range={[0, 600, 10]} shown={f.eur(upkeep) + t.perMonth} onChange={setUpkeep} />
       <p className="fine">{t.flat.upkeepHint}</p>
       <label className="check"><input type="checkbox" checked={plan.young}
         onChange={(e) => change({ young: e.target.checked })} />
@@ -187,6 +196,7 @@ function Costs({ l, all }: { l: Listing; all: Listing[] }) {
         <summary>{t.budget.set}</summary>
         <MoneyFields plan={plan} change={change} />
       </details>
+      {c.loan > 0 && <Discounts loan={c.loan} plan={plan} change={change} />}
       <p className={mayCostMore ? "notice" : "fine"}>{t.flat.reference}{" "}
         {mayCostMore && <>{t.flat.referenceIf(f.eur(similar), f.eur(taxOn(similar, plan.young)))} </>}
         <a href={REFERENCE_VALUE} target="_blank" rel="noreferrer">{t.flat.referenceLink}</a></p>

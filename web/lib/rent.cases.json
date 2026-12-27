@@ -1,0 +1,18 @@
+{
+  "buyOrRent": [
+    {"price": 180000, "depositPct": 20, "years": 30, "rate": 3.0, "young": true, "rent": 800, "investPct": 7, "growthPct": 2, "expect": {"within": 30, "from": 3, "gap": [[1, -7545], [5, 17228], [10, 56304], [30, 383118]]}},
+    {"price": 250000, "depositPct": 20, "years": 30, "rate": 3.0, "young": false, "rent": 1300, "investPct": 5, "growthPct": 3, "expect": {"within": 30, "from": 2, "gap": [[1, -11237], [5, 52393], [10, 158597], [30, 1110451]]}},
+    {"price": 150000, "depositPct": 20, "years": 25, "rate": 2.5, "young": false, "rent": 1100, "investPct": 4, "growthPct": 2, "expect": {"within": 25, "from": 2, "gap": [[1, -4197], [5, 48314], [10, 130918], [25, 540919]]}},
+    {"price": 250000, "depositPct": 20, "years": 30, "rate": 3.0, "young": false, "rent": 900, "investPct": 7, "growthPct": -1, "expect": {"within": 30, "from": null, "gap": [[1, -27721], [5, -43083], [10, -72207], [30, -450242]]}},
+    {"price": 120000, "depositPct": 100, "years": 20, "rate": 3.0, "young": false, "rent": 700, "investPct": 7, "growthPct": 2, "expect": {"within": 20, "from": 7, "gap": [[1, -11540], [5, -4038], [10, 10164], [20, 64664]]}},
+    {"price": 400000, "depositPct": 30, "years": 20, "rate": 3.7, "young": false, "rent": 1500, "investPct": 0, "growthPct": 0, "expect": {"within": 20, "from": 5, "gap": [[1, -30398], [5, 4577], [10, 57893], [20, 205126]]}},
+    {"price": 90000, "depositPct": 20, "years": 15, "rate": 0.0, "young": true, "rent": 900, "investPct": 12, "growthPct": 10, "expect": {"within": 15, "from": 1, "gap": [[1, 9295], [5, 105505], [10, 333614], [15, 796436]]}}
+  ],
+  "discounts": [
+    {"loan": 144000, "rate": 3.0, "years": 30, "chosen": [{"cut": 0.3, "cost": 0.0}, {"cut": 0.1, "cost": 0.0}, {"cut": 0.05, "cost": 0.0}], "expect": {"rate": 2.55, "saves": 34.39, "costs": 0.0, "net": 34.39}},
+    {"loan": 144000, "rate": 3.0, "years": 30, "chosen": [{"cut": 0.3, "cost": 0.0}, {"cut": 0.1, "cost": 250.0}, {"cut": 0.2, "cost": 350.0}, {"cut": 0.1, "cost": 0.0}, {"cut": 0.05, "cost": 0.0}], "expect": {"rate": 2.25, "saves": 56.68, "costs": 50.0, "net": 6.68}},
+    {"loan": 80000, "rate": 3.0, "years": 20, "chosen": [{"cut": 0.1, "cost": 250.0}], "expect": {"rate": 2.9, "saves": 4.0, "costs": 20.83, "net": -16.83}},
+    {"loan": 300000, "rate": 0.2, "years": 25, "chosen": [{"cut": 0.3, "cost": 0.0}, {"cut": 0.2, "cost": 350.0}], "expect": {"rate": 0.0, "saves": 25.29, "costs": 29.17, "net": -3.88}},
+    {"loan": 100000, "rate": 3.0, "years": 30, "chosen": [], "expect": {"rate": 3.0, "saves": 0.0, "costs": 0.0, "net": 0.0}}
+  ]
+}

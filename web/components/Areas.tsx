@@ -7,9 +7,10 @@ import { placeName, type Format } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
 import { useQuery } from "@/lib/nav";
 import { quantileColour, RAMP } from "@/lib/scale";
-import type { District, SiteData, Town } from "@/lib/types";
+import type { District, Meta, SiteData, Town, TrendPoint } from "@/lib/types";
 import type { Paint } from "./AreaMap";
 import { Icon } from "./Icon";
+import { Lines } from "./Lines";
 import { Footer, useLang, WithData } from "./Shell";
 
 const AreaMap = dynamic(() => import("./AreaMap"), { ssr: false });
@@ -132,7 +133,6 @@ function Compare({ data }: { data: SiteData }) {
   })), [set]);
   const chosen = picked.flatMap((id) => rows.find((r) => r.id === id)
     ?? (kind === "towns" ? data.towns.filter((x) => x.municipality === id).map((x) => townRow(x, homesIn(x.municipality), t, f)) : []));
-  const { market } = data.meta;
 
   // The comparison opens above the list; when it is off screen, offer the way to it.
   const panel = useRef<HTMLElement>(null);
@@ -202,12 +202,31 @@ function Compare({ data }: { data: SiteData }) {
           </div>
         )}
       </div>
-      {market.hpi_yoy_second_hand !== undefined && market.latest_period && (
-        <p className="fine">{t.areas.market(`${f.one(market.hpi_yoy_second_hand)}${lang === "es" ? " %" : "%"}`, f.month(market.latest_period))}</p>
-      )}
+      {data.trend && data.trend.length > 4 && <Trend points={data.trend} market={data.meta.market} />}
       {hidden && <button className="btn primary toggle" onClick={() => panel.current?.scrollIntoView({ behavior: "smooth" })}>
         {t.areas.compare(chosen.length)}</button>}
       <Footer />
     </div>
+  );
+}
+
+/** The INE's index, as the change since its first quarter here. */
+function Trend({ points, market }: { points: TrendPoint[]; market: Meta["market"] }) {
+  const { lang, t, f } = useLang();
+  const change = points.map((p) => p.index / points[0]!.index - 1);
+  const signed = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${f.pct(v)}`;
+  // First quarters only: twenty quarters do not fit under the axis.
+  const ticks = Object.fromEntries(points.flatMap((p, i) => (p.period.slice(5, 7) === "03" ? [[i, p.period.slice(0, 4)]] : [])));
+  return (
+    <section className="panel trend">
+      <h2>{t.areas.trend}</h2>
+      {market.hpi_yoy_second_hand !== undefined && market.latest_period && (
+        <p>{t.areas.market(`${f.one(market.hpi_yoy_second_hand)}${lang === "es" ? " %" : "%"}`, f.month(market.latest_period))}</p>
+      )}
+      <Lines label={t.areas.trendSince(f.month(points[0]!.period))} at={points.length - 1} table={t.flat.spreadTable}
+        format={signed} name={(i) => f.month(points[i]!.period)} ticks={ticks}
+        series={[{ name: "INE", tone: "one", values: change }]} />
+      <p className="fine">{t.areas.trendNote}</p>
+    </section>
   );
 }
