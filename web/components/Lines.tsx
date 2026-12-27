@@ -1,5 +1,5 @@
 "use client";
-import { useState, type PointerEvent } from "react";
+import { useEffect, useState, type PointerEvent } from "react";
 
 interface Series { name: string; tone: "one" | "two"; values: number[] }
 interface Props {
@@ -20,14 +20,15 @@ function levels(lo: number, hi: number): number[] {
   const raw = (hi - lo || 1) / 4;
   const unit = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 5, 10].map((k) => k * unit).find((k) => k >= raw)!;
-  const out = [];
-  for (let v = Math.floor(lo / step) * step; v < hi + step; v += step) out.push(v);
-  return out;
+  // Whole multiples of the step: adding it up drifts, and zero would not be zero.
+  const first = Math.floor(lo / step), last = Math.max(first + 1, Math.ceil(hi / step));
+  return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
 }
 
 /** One or two lines over time. The readout above doubles as the legend. */
 export function Lines({ label, series, ticks, name, format, at, table }: Props) {
   const [hover, setHover] = useState<number>();
+  useEffect(() => setHover(undefined), [at]);
   const n = series[0]!.values.length;
   const all = series.flatMap((s) => s.values);
   const grid = levels(Math.min(0, ...all), Math.max(0, ...all));
@@ -48,7 +49,7 @@ export function Lines({ label, series, ticks, name, format, at, table }: Props) 
       <p className="lines-read"><span>{name(shown)}</span>
         {series.map((s) => <span key={s.name}><i className={s.tone} />{s.name} <strong>{format(s.values[shown]!)}</strong></span>)}</p>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}
-        onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(undefined)}>
+        onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType === "mouse") setHover(undefined); }}>
         <rect width={W} height={H} fill="transparent" />
         {grid.map((v) => <line key={v} x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} className={v === 0 ? "axis" : "grid"} />)}
         <line x1={x(shown)} x2={x(shown)} y1={TOP} y2={BASE} className="cross" />
