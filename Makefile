@@ -66,13 +66,21 @@ ingest-ine: ## Fetch the official INE house-price index → raw.ine_hpi (free, n
 ingest-ine-dry: ## Dry-run the INE feed — fetch + validate, no MotherDuck writes
 	$(PYTHON) -m extraction.run_ine --dry-run
 
-# Annual data, so this is not part of the scheduled pipeline and is run by hand
-# when INE publishes a new reference year. It had no target at all, which meant
-# the only way to load it was to remember the module path.
 .PHONY: ingest-appraisals
 ingest-appraisals: ## Fetch the ministry's appraisal values → raw.mivau_appraisals (free, quarterly)
 	$(PYTHON) -m extraction.run_appraisals
 
+.PHONY: ingest-home-sales
+ingest-home-sales: ## Fetch homes sold per town → raw.mivau_home_sales (free, quarterly)
+	$(PYTHON) -m extraction.run_home_sales
+
+.PHONY: ingest-population
+ingest-population: ## Fetch INE town population → raw.ine_population (free, annual)
+	$(PYTHON) -m extraction.run_population
+
+# Annual data, so this is not part of the scheduled pipeline and is run by hand
+# when INE publishes a new reference year. It had no target at all, which meant
+# the only way to load it was to remember the module path.
 .PHONY: ingest-ine-income
 ingest-ine-income: ## Fetch INE district household income → raw.ine_income (free, annual)
 	$(PYTHON) -m extraction.run_ine_income

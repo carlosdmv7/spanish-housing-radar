@@ -143,3 +143,34 @@ sources:
             tests:
               - not_null
               - dbt_utils.accepted_range: {min_value: 200, max_value: 15000}
+      - name: mivau_home_sales
+        description: >
+          Homes sold per covered town and quarter since 2004, from the housing
+          ministry's bulletin. Matched to INE codes at extraction, because the
+          sheet has names only. Replaced whole on every run.
+        freshness:
+          warn_after: {count: 30, period: day}
+        columns:
+          - name: ine_code
+            tests: [not_null]
+          - name: period_date
+            tests: [not_null]
+          - name: homes_sold
+            tests:
+              - not_null
+              - dbt_utils.accepted_range: {min_value: 0, max_value: 20000}
+      - name: ine_population
+        description: >
+          Residents per covered town and year since 1996 (INE table 2903, both
+          sexes). Replaced whole on every run.
+        freshness:
+          warn_after: {count: 30, period: day}
+        columns:
+          - name: ine_code
+            tests: [not_null]
+          - name: year
+            tests: [not_null]
+          - name: population
+            tests:
+              - not_null
+              - dbt_utils.accepted_range: {min_value: 1, max_value: 2000000}
