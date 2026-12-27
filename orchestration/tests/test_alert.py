@@ -19,7 +19,8 @@ def home(**over) -> dict:
         "listing_pk": "idealista__1", "url": "https://example.test/ad/1?a=1&b=2", "town": "paterna",
         "barrio": None, "op": "sale", "type": "apartment", "price": 200_000.0, "sqm": 80.0,
         "rooms": 3, "lift": None, "condition": None, "encumbrance": None, "ppsqm": 2500.0,
-        "expected_ppsqm": 3125.0, "score": 70.0, "few_comps": False, "adjusted": True,
+        "expected_ppsqm": 3125.0, "few_comps": False, "level": "municipality",
+        "floor": None, "exterior": None, "adjusted": True,
         "first_seen": LATEST, "last_seen": LATEST,
     }
     return base | over
@@ -40,12 +41,13 @@ def test_a_link_picks_the_same_homes_as_the_web_app(case):
 
 def test_only_homes_first_seen_in_the_latest_scrape_are_new():
     homes = [home(listing_pk="old", first_seen=date(2026, 12, 14)), home(listing_pk="new"),
-             home(listing_pk="better", score=90.0),
-             home(listing_pk="guess", score=99.0, few_comps=True),
-             home(listing_pk="odd", score=100.0, ppsqm=1500.0),
-             home(listing_pk="studio", score=98.0, type="other", adjusted=False)]
+             home(listing_pk="better", ppsqm=2300.0),
+             home(listing_pk="guess", ppsqm=2200.0, few_comps=True),
+             home(listing_pk="odd", ppsqm=1500.0),
+             home(listing_pk="studio", ppsqm=2210.0, type="other", adjusted=False),
+             home(listing_pk="wide", ppsqm=2220.0, level="comarca")]
     found = alert.new_matches(homes, alert.Search.from_link(SITE))
-    assert [h["listing_pk"] for h in found] == ["better", "new", "guess", "studio", "odd"]
+    assert [h["listing_pk"] for h in found] == ["better", "new", "guess", "studio", "wide", "odd"]
 
 
 def test_message_links_to_the_site_and_escapes_html():

@@ -1,5 +1,5 @@
 import type { HomeType, Listing, Op } from "./types";
-import { gap, tooCheap } from "./verdict";
+import { gap, isWide, tooCheap } from "./verdict";
 
 export const SORTS = ["value", "price", "ppsqm", "newest"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -14,6 +14,9 @@ export interface Filters {
   lift: boolean;
   /** Hide homes that need work. */
   ready: boolean;
+  exterior: boolean;
+  /** Hide flats that say they are on the ground floor or below. */
+  upper: boolean;
   /** Seen in the last this many days. */
   seen: Seen;
   sort: Sort;
@@ -25,7 +28,7 @@ export type Seen = (typeof SEEN)[number];
 /** config.py's RECENT_DAYS and alert.py's default are the same number (ADR-0020). */
 export const RECENT_DAYS: Seen = 14;
 export const DEFAULTS: Filters = {
-  op: "sale", areas: [], lift: false, ready: false, seen: RECENT_DAYS, sort: "value",
+  op: "sale", areas: [], lift: false, ready: false, exterior: false, upper: false, seen: RECENT_DAYS, sort: "value",
 };
 /** Not a normal purchase: someone lives there, or it is not the whole ownership. */
 const HIDDEN = new Set(["occupied", "bare_ownership", "auction"]);
@@ -50,6 +53,8 @@ export function parse(search: string): Filters {
     type: type === "apartment" || type === "house" || type === "other" ? type : undefined,
     lift: p.has("lift"),
     ready: p.has("ready"),
+    exterior: p.has("ext"),
+    upper: p.has("upper"),
     // "older" is how links made before December 2026 asked for everything.
     seen: SEEN.includes(seen) ? seen : p.has("older") ? 60 : RECENT_DAYS,
     sort: SORTS.includes(sort) ? sort : "value",
@@ -66,17 +71,32 @@ export function serialise(f: Filters): string {
   if (f.type) p.set("type", f.type);
   if (f.lift) p.set("lift", "1");
   if (f.ready) p.set("ready", "1");
+  if (f.exterior) p.set("ext", "1");
+  if (f.upper) p.set("upper", "1");
   if (f.seen !== RECENT_DAYS) p.set("seen", String(f.seen));
   if (f.sort !== "value") p.set("sort", f.sort);
   const s = p.toString();
   return s ? `?${s}` : "";
 }
 
+/** Adds or removes a place. A narrower pick replaces the wider one that held it. */
+export function togglePlace(chosen: string[], area: string): string[] {
+  if (chosen.includes(area)) return chosen.filter((a) => a !== area);
+  const inCity = (a: string) => a === CITY || a.startsWith(`${CITY}/`);
+  const rest = chosen.filter((a) => area === TOWNS ? inCity(a)
+    : inCity(area) ? !(a === CITY && area !== CITY) : a !== TOWNS);
+  return [...rest, area];
+}
+
 export const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
+/** Every town, without the city: where most of the budget-minded search. */
+export const TOWNS = "towns";
+export const CITY = "valència";
 /** "valència" stands for the whole city, "valència/russafa" for one barrio. */
-export const inArea = (l: Listing, area: string) => l.area === area || l.town === area;
+export const inArea = (l: Listing, area: string) =>
+  l.area === area || l.town === area || (area === TOWNS && l.town !== CITY);
 
 /** Everything except the area, so the map can still count the areas not chosen. */
 export function matchesHome(l: Listing, f: Filters, lastSeen: string): boolean {
@@ -88,24 +108,26 @@ export function matchesHome(l: Listing, f: Filters, lastSeen: string): boolean {
     && (!f.type || l.type === f.type)
     && (!f.lift || l.lift === true)
     && (!f.ready || l.condition !== "needs_work")
+    && (!f.exterior || l.exterior === true)
+    && (!f.upper || l.floor === undefined || l.floor > 0)
     && daysBetween(l.last_seen, lastSeen) <= f.seen;
 }
 
 /**
- * Verdicts that must not lead the list: few comparables, a sale with someone inside,
- * and studios for sale, which are compared with the area without any adjustment.
+ * Verdicts that must not lead the list: few comparables, or a whole city or comarca of
+ * them, a sale with someone inside, and studios for sale, which are not adjusted.
  */
 export const shaky = (l: Listing) =>
-  !!l.few_comps || !!l.encumbrance || (l.op === "sale" && !l.adjusted);
+  !!l.few_comps || isWide(l) || !!l.encumbrance || (l.op === "sale" && !l.adjusted);
 
 /** Sound verdicts, then shaky ones, then those too cheap to be the whole story. */
 const trust = (l: Listing) => (tooCheap(l) ? 2 : shaky(l) ? 1 : 0);
 
 const ORDER: Record<Sort, (a: Listing, b: Listing) => number> = {
-  value: (a, b) => trust(a) - trust(b) || b.score - a.score || gap(a) - gap(b),
+  value: (a, b) => trust(a) - trust(b) || gap(a) - gap(b),
   price: (a, b) => a.price - b.price,
   ppsqm: (a, b) => a.ppsqm - b.ppsqm,
-  newest: (a, b) => (b.first_seen ?? "").localeCompare(a.first_seen ?? "") || b.score - a.score,
+  newest: (a, b) => (b.first_seen ?? "").localeCompare(a.first_seen ?? "") || gap(a) - gap(b),
 };
 
 export function search(all: Listing[], f: Filters, lastSeen: string) {

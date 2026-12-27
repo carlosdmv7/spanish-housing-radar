@@ -36,12 +36,14 @@ RECENT_DAYS = 14
 SEEN = {7, 14, 30, 60}
 TOO_CHEAP = -0.345
 HIDDEN = {"occupied", "bare_ownership", "auction"}
+TOWNS, CITY = "towns", "valència"
 
 SQL = """
     select listing_pk, url, municipality as town, neighborhood as barrio,
            operation_type as op, property_type as type, price_eur as price, size_sqm as sqm,
            rooms, has_lift as lift, condition, encumbrance, price_per_sqm as ppsqm,
-           expected_ppsqm, is_attribute_adjusted as adjusted, like_for_like_score as score, low_confidence_flag as few_comps,
+           expected_ppsqm, is_attribute_adjusted as adjusted, low_confidence_flag as few_comps,
+           benchmark_level as level, floor, is_exterior as exterior,
            first_seen_date as first_seen, last_seen_date as last_seen
     from main_gold.rpt_opportunities
 """
@@ -70,6 +72,8 @@ class Search:
     type: str | None = None
     lift: bool = False
     ready: bool = False
+    exterior: bool = False
+    upper: bool = False
     seen: int = RECENT_DAYS
 
     @classmethod
@@ -93,12 +97,14 @@ class Search:
             op="rent" if q.get("op") == ["rent"] else "sale", areas=tuple(q.get("in", [])),
             max_price=number("max"), min_rooms=number("rooms"), min_sqm=number("sqm"),
             type=kind if kind in {"apartment", "house", "other"} else None,
-            lift="lift" in q, ready="ready" in q,
+            lift="lift" in q, ready="ready" in q, exterior="ext" in q, upper="upper" in q,
             seen=int(seen) if seen in SEEN else 60 if "older" in q else RECENT_DAYS,
         )
 
     def matches(self, h: dict, last_seen: date) -> bool:
         places = {h["town"], f"{h['town']}/{h['barrio']}"}
+        if h["town"] != CITY:
+            places.add(TOWNS)
         return (
             h["op"] == self.op
             and h["encumbrance"] not in HIDDEN
@@ -109,6 +115,8 @@ class Search:
             and (not self.type or h["type"] == self.type)
             and (not self.lift or h["lift"] is True)
             and (not self.ready or h["condition"] != "needs_work")
+            and (not self.exterior or h["exterior"] is True)
+            and (not self.upper or h["floor"] is None or h["floor"] > 0)
             and (last_seen - h["last_seen"]).days <= self.seen
         )
 
@@ -117,12 +125,12 @@ def new_matches(homes: list[dict], search: Search) -> list[dict]:
     """Homes first seen in the latest scrape, best price first."""
     latest = max(h["last_seen"] for h in homes)
     found = [h for h in homes if h["first_seen"] == latest and search.matches(h, latest)]
-    return sorted(found, key=lambda h: (too_cheap(h), shaky(h), -h["score"]))
+    return sorted(found, key=lambda h: (too_cheap(h), shaky(h), gap(h)))
 
 
 def shaky(h: dict) -> bool:
     """Verdicts that must not lead the message; the same rule as web/lib/filters.ts."""
-    return bool(h["few_comps"] or h["encumbrance"] or (h["op"] == "sale" and not h["adjusted"]))
+    return bool(h["few_comps"] or h["level"] in {"city", "comarca"} or h["encumbrance"] or (h["op"] == "sale" and not h["adjusted"]))
 
 
 def gap(h: dict) -> float:

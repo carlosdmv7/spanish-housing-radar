@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web" / "public" / "data"
 BARRIOS = ROOT / "geo" / "valencia_barrios.geojson"
 TOWNS = ROOT / "geo" / "towns.geojson"
+STATUS = ROOT / "docs" / "status.json"
 CITY = "valència"
 # Below this many rows something upstream broke; keep the site's last good data.
 MIN_LISTINGS = 300
@@ -43,8 +44,6 @@ LISTINGS_SQL = """
            o.expected_ppsqm, o.benchmark_level as level, o.benchmark_comp_count as comps,
            o.low_confidence_flag as few_comps, o.is_attribute_adjusted as adjusted,
            o.size_effect, o.condition_effect, o.lift_effect, o.garage_effect,
-           o.like_for_like_score as score, o.like_for_like_tier as tier,
-           o.opportunity_score as area_score,
            o.first_seen_date as first_seen, o.last_seen_date as last_seen,
            o.portal_previous_price_eur as previous_price
     from main_gold.rpt_opportunities o
@@ -127,6 +126,14 @@ def rows(con: duckdb.DuckDBPyConnection, sql: str) -> list[dict]:
     return [dict(zip(names, r, strict=True)) for r in cur.fetchall()]
 
 
+def checks() -> dict | None:
+    """What the last weekly run said about its own dbt tests (docs/status.json)."""
+    s = json.loads(STATUS.read_text(encoding="utf-8"))
+    if not s.get("dbt_tests_total"):
+        return None
+    return {"passed": s["dbt_tests_passed"], "total": s["dbt_tests_total"], "run": s["generated_at"][:10]}
+
+
 def build(con: duckdb.DuckDBPyConnection) -> dict[str, object]:
     outlined = {f["properties"]["name"]
                 for f in json.loads(BARRIOS.read_text(encoding="utf-8"))["features"]}
@@ -154,6 +161,7 @@ def build(con: duckdb.DuckDBPyConnection) -> dict[str, object]:
             "screened": screened,
             "market": clean(market[0]) if market else {},
             "effects": [clean(r) for r in effects],
+            "checks": checks(),
         },
     }
 

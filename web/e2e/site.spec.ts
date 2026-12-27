@@ -7,7 +7,7 @@ const home = (i: number, over: Partial<Listing> = {}): Listing => ({
   url: `https://example.test/${i}`, op: "sale", type: "apartment", price: 150_000 + i * 10_000,
   sqm: 90, rooms: 3, floor: 2, lift: true, ppsqm: Math.round((150_000 + i * 10_000) / 90),
   area_ppsqm: 2400, expected_ppsqm: 2500, size_effect: 0.041, level: "municipality", comps: 20,
-  adjusted: true, score: 80 - i, tier: i < 5 ? "great_deal" : "fair", area_score: 60,
+  adjusted: true,
   first_seen: "2026-12-14", last_seen: "2026-12-21", ...over,
 });
 const LISTINGS = [
@@ -17,12 +17,14 @@ const LISTINGS = [
   home(42, { encumbrance: "occupied", price: 40_000 }),
   home(43, { last_seen: "2026-11-01", price: 41_000 }),
   // Enough rentals in one town to suggest a rent there: 10 €/m².
-  ...Array.from({ length: 8 }, (_, i) => home(70 + i, { op: "rent", price: 900, ppsqm: 10, area_ppsqm: 10, expected_ppsqm: 10, adjusted: undefined, tier: "fair" })),
+  ...Array.from({ length: 8 }, (_, i) => home(70 + i, { op: "rent", price: 900, ppsqm: 10, area_ppsqm: 10, expected_ppsqm: 10, adjusted: undefined })),
 ];
 const town = (municipality: string, over: Partial<Town> = {}): Town => ({
   municipality, lat: 39.5, lon: -0.44, km_to_valencia: 6.8, flood_share: 0.032, flood_share_severe: 0.03,
   rail_station: "Centre", rail_minutes: 17, rail_per_hour: 5, sale_listings: 30, sale_listings_recent: 20,
   flats: 25, flat_median_ppsqm: 2457, flat_median_price_eur: 239_950, houses: 0, low_sample_flag: false,
+  population: 77_165, population_year: 2026, population_change_5y_pct: 8.1, homes_sold_12m: 850, homes_sold_per_1000: 11,
+  official_rent_year: 2024, official_rent_flat_ppsqm: 6.6, official_rent_flat_ppsqm_p25: 5.2, official_rent_flat_ppsqm_p75: 8.4, official_rent_flat_eur: 600,
   income_year: 2024, net_income_per_household: 40_918, years_of_household_income: 5.9, ...over,
 });
 const META: Meta = {
@@ -40,7 +42,8 @@ const shapes = (key: string, names: string[]) => ({
 });
 const FILES: Record<string, unknown> = {
   "listings.json": LISTINGS, "meta.json": META,
-  "areas.json": { towns: [town("paterna"), town("bétera", { rail_minutes: undefined, flat_median_ppsqm: 1644 }), town("valència")], districts: [],
+  "areas.json": { towns: [town("paterna"), town("bétera", { rail_minutes: undefined, flat_median_ppsqm: 1644, flats: 3, low_sample_flag: true, flood_share: 0.31 }),
+    town("serra", { flats: 0, houses: 12, flat_median_ppsqm: undefined, flat_median_price_eur: undefined, years_of_household_income: undefined, low_sample_flag: true, house_median_ppsqm: 1900, house_low_sample_flag: false, population_change_5y_pct: 18.4, population: 3939 }), town("valència")], districts: [],
     trend: Array.from({ length: 20 }, (_, i) => ({ period: new Date(Date.UTC(2021, 12 + i * 3, 0)).toISOString().slice(0, 10), index: 80 + i * 2 })) },
   "towns.geojson": shapes("municipality", ["paterna", "bétera", "valència"]),
   "barrios.geojson": shapes("name", ["russafa"]),
@@ -85,7 +88,7 @@ test("old adverts are hidden until asked for", async ({ page }) => {
 });
 
 test("homes too cheap to believe are set apart, not ranked first", async ({ page }) => {
-  const odd = home(50, { price: 90_000, ppsqm: 1000, score: 99 });
+  const odd = home(50, { price: 90_000, ppsqm: 1000 });
   await page.route("**/data/listings.json", (r) => r.fulfill({ json: [...LISTINGS, odd] }));
   await page.goto("es/");
   await expect(page.locator(".bar strong")).toHaveText("32 viviendas");
@@ -171,6 +174,7 @@ test("buying is compared with renting a similar home", async ({ page }) => {
   await expect(panel).toContainText("Al cabo de 20 años");
   await expect(panel.locator(".lines-read")).toContainText("Año 20");
   // The loan is the one set in the costs panel, and the years are remembered.
+  await page.getByText("Cambiar el préstamo").click();
   await page.locator(".costs").getByRole("slider", { name: "Interés" }).fill("6");
   await page.reload();
   await expect(panel).toContainText("Al cabo de 20 años");
@@ -184,6 +188,50 @@ test("without rentals nearby it asks for a rent, and hides the verdict until the
   await expect(panel.locator(".lines")).toHaveCount(0);
   await panel.getByLabel(/Alquiler al mes/).pressSequentially("800");
   await expect(panel.locator(".lines")).toBeVisible();
+});
+
+test("the rent tenants already pay is offered next to the one adverts ask", async ({ page }) => {
+  await page.goto("en/flat/?id=1005");
+  const panel = page.locator(".rent-or-buy");
+  await expect(panel).toContainText("Tenants here already pay about €590");
+  await expect(panel).toContainText("If renting a similar home costs €900 a month");
+  await expect(panel).toContainText("At €590 a month, what tenants already pay, renting would always be better.");
+  await panel.getByRole("button", { name: "Use €590" }).click();
+  await expect(panel.locator(".big")).toHaveText("Renting works out better, however long you stay.");
+});
+
+test("a home warns when its town floods, and says when the comparison is wide", async ({ page }) => {
+  const wide = home(60, { town: "bétera", area: "bétera", level: "comarca", comarca: "camp de túria", ppsqm: 1700 });
+  await page.route("**/data/listings.json", (r) => r.fulfill({ json: [...LISTINGS, wide] }));
+  await page.goto("en/flat/?id=1060");
+  await expect(page.locator(".verdict-panel h2")).toHaveText("Good price");
+  await expect(page.locator(".verdict-panel")).toContainText("32% less than Camp de Túria as a whole");
+  await expect(page.locator(".strip")).toContainText("Part of Bétera is in a mapped flood zone");
+  await page.goto("en/flat/?id=1000");
+  await expect(page.locator(".strip")).toContainText("What Paterna is like");
+  await expect(page.locator(".strip .notice")).toHaveCount(0);
+});
+
+test("the costs of any home can be worked out from its price", async ({ page }) => {
+  await page.goto("en/");
+  await page.getByRole("button", { name: "What can I afford?" }).click();
+  await page.getByRole("link", { name: /Found a home somewhere else/ }).click();
+  await page.getByLabel("Price of the home").fill("200000");
+  await expect(page).toHaveURL(/price=200000/);
+  await expect(page.locator(".costs")).toContainText("€60,200");
+  await expect(page.locator(".costs")).toContainText("in interest");
+  await expect(page.locator(".rent-or-buy")).toContainText("Type a rent to compare");
+  await expect(page.locator(".rent-or-buy").getByRole("slider")).toHaveCount(0);
+});
+
+test("the city can be left out with one tap, and naming a town narrows it", async ({ page }) => {
+  await page.goto("en/");
+  await page.getByRole("button", { name: "Towns only" }).click();
+  await expect(page.locator(".bar strong")).toHaveText("30 homes");
+  await expect(page).toHaveURL(/in=towns/);
+  await page.getByRole("button", { name: /Where/ }).click();
+  await page.getByRole("checkbox", { name: /Paterna/ }).check();
+  await expect(page).toHaveURL(/\?in=paterna$/);
 });
 
 test("a bank discount counts what its products cost", async ({ page }) => {
@@ -259,6 +307,23 @@ test("towns can be compared and lead to their homes", async ({ page }) => {
   await expect(page.locator(".bar strong")).toHaveText("30 viviendas");
 });
 
+test("towns with few or no flats are not ranked as cheap", async ({ page }) => {
+  await page.goto("en/areas/");
+  const names = page.locator(".ranking li");
+  await expect(names.first()).toContainText("25 flats");
+  await expect(names.nth(2)).toContainText("only 3 flats");
+  await expect(names.nth(3)).toContainText("no flats, 12 houses");
+  await page.getByRole("button", { name: "Houses", exact: true }).click();
+  await expect(names.first()).toContainText("12 houses");
+  await page.getByRole("button", { name: "Your budget" }).click();
+  await page.getByRole("button", { name: "What can I afford?" }).click();
+  await page.getByLabel("Savings").fill("60000");
+  await page.getByLabel("Net income").fill("2400");
+  await page.getByRole("button", { name: "Close" }).last().click();
+  await expect(names.first()).toContainText("Paterna");
+  await expect(names.first()).toContainText(/\d+ homes/);
+});
+
 test("areas show how official prices have moved", async ({ page, isMobile }) => {
   await page.goto("es/areas/");
   await expect(page.locator(".trend h2")).toContainText("Cómo han cambiado");
@@ -269,9 +334,12 @@ test("areas show how official prices have moved", async ({ page, isMobile }) => 
   const chart = page.locator(".lines svg");
   const read = page.locator(".lines-read");
   await expect(read).toContainText("septiembre de 2026");
-  if (isMobile) await chart.tap({ position: { x: 120, y: 60 } });
-  else await chart.hover({ position: { x: 120, y: 60 } });
-  await expect(read).not.toContainText("septiembre de 2026");
+  // Retried: while the page is still settling, the chart can move away from the mouse.
+  await expect(async () => {
+    if (isMobile) await chart.tap({ position: { x: 120, y: 60 } });
+    else await chart.hover({ position: { x: 120 + Math.random() * 20, y: 60 } });
+    await expect(read).not.toContainText("septiembre de 2026", { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
 });
 
 test("the map draws without the basemap and picks an area", async ({ page, isMobile }) => {
@@ -297,7 +365,8 @@ test("the map draws without the basemap and picks an area", async ({ page, isMob
 
 test("how it works shows the measured effects", async ({ page }) => {
   await page.goto("en/how/");
-  await expect(page.locator("table")).toContainText("−3%");
+  await expect(page.locator("table").first()).toContainText("−3%");
+  await expect(page.locator(".flow li")).toHaveCount(5);
 });
 
 test("the front door opens in English, whatever the browser speaks, and keeps the search", async ({ page }) => {

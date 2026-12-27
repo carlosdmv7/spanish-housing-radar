@@ -6,7 +6,7 @@ import { areaName, placeName, type Format } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
 import { toggleSaved, useSaved } from "@/lib/saved";
 import type { Listing } from "@/lib/types";
-import { gap, tooCheap } from "@/lib/verdict";
+import { gap, isWide, tierOf, tooCheap } from "@/lib/verdict";
 import { Icon } from "./Icon";
 import { useLang } from "./Shell";
 
@@ -27,19 +27,21 @@ export function facts(l: Listing, t: Dict, f: Format): string[] {
   if (l.rooms !== undefined) out.push(t.rooms(l.rooms));
   out.push(`${f.num(l.sqm)} m²`);
   if (l.floor !== undefined) out.push(t.floor(l.floor));
+  if (l.exterior !== undefined && l.type !== "house") out.push(l.exterior ? t.exterior : t.interior);
   if (l.lift !== undefined) out.push(l.lift ? t.lift : t.noLift);
-  if (l.garage) out.push(t.garage[l.garage]);
+  if (l.garage) out.push(t.garage[l.garage] + (l.garage_price ? ` (+${f.eur(l.garage_price)})` : ""));
   return out;
 }
 
 export function gapText(l: Listing, t: Dict, f: Format): string {
   const g = gap(l);
-  return Math.abs(g) < 0.01 ? t.gapSame(!!l.adjusted) : t.gapLine(f.pct(g), g < 0, !!l.adjusted);
+  const than = isWide(l) ? t.than.wide(scopeName(l, t)) : l.adjusted ? t.than.similar : t.than.area;
+  return Math.round(g * 100) === 0 ? t.gapSame(than) : t.gapLine(f.pct(g), g < 0, than);
 }
 
 /** The verdict in words. Far too cheap is a question to ask, not a very good price. */
 export function verdictOf(l: Listing, t: Dict): { label: string; tone: string } {
-  return tooCheap(l) ? { label: t.tooCheap, tone: "odd" } : { label: t.tier[l.tier], tone: l.tier };
+  return tooCheap(l) ? { label: t.tooCheap, tone: "odd" } : { label: t.tier[tierOf(l)], tone: tierOf(l) };
 }
 
 /** Where the price falls against similar homes: left is cheaper, ±40% wide. */
@@ -48,7 +50,7 @@ export function Gauge({ l, large }: { l: Listing; large?: boolean }) {
   const at = 50 + Math.max(-1, Math.min(1, gap(l) / 0.4)) * 50;
   const from = Math.min(at, 50);
   return (
-    <div className={`gauge ${tooCheap(l) ? "odd" : l.tier}${large ? " large" : ""}`} aria-hidden="true">
+    <div className={`gauge ${tooCheap(l) ? "odd" : tierOf(l)}${large ? " large" : ""}`} aria-hidden="true">
       <div className="track">
         <i className="span" style={{ left: `${from}%`, width: `${Math.abs(at - 50)}%` }} />
         <i className="mid" />
@@ -85,6 +87,7 @@ export function Flags({ l }: { l: Listing }) {
       {l.encumbrance && <span className="flag alarm">{t.encumbrance[l.encumbrance] ?? l.encumbrance}</span>}
       {l.condition && <span className={`flag${l.condition === "needs_work" ? " alarm" : ""}`}>{t.condition[l.condition]}</span>}
       {l.previous_price && l.previous_price > l.price && <span className="flag">{t.priceDrop(f.eur(l.previous_price))}</span>}
+      {isWide(l) && !l.encumbrance && !l.few_comps && <span className="flag quiet">{t.wide}</span>}
       {l.few_comps && <span className="flag quiet">{t.fewComps}</span>}
     </>
   );
@@ -104,7 +107,7 @@ export function HomeCard({ l }: { l: Listing }) {
         <h3><Link href={`/${lang}/flat/?id=${l.id}`}><Price l={l} /></Link></h3>
         <SaveButton l={l} compact />
       </div>
-      <p className="place">{t.type[l.type]} · {l.town === "valència" ? where(l) : placeName(l.town)}</p>
+      <p className="place">{t.type[l.type]} · {where(l)}</p>
       <p className="facts">{facts(l, t, f).join(" · ")}</p>
       {l.encumbrance ? (
         <p className="verdict"><strong>{t.notComparable}</strong></p>
