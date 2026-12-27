@@ -110,9 +110,9 @@ transform-test: transform dbt-test ## dbt run + dbt test
 
 # Rebuilds every incremental from scratch EXCEPT bronze stg_idealista__listings,
 # which is marked full_refresh=false: it holds the only snapshot history (raw
-# upserts in place, ADR-0003). Needed after a change silver cannot pick up
-# incrementally — a new seed row, a new repair rule. Default target is dev,
-# which writes the same main_* tables the site is built from.
+# upserts in place, ADR-0003). Rarely needed: the silver listing models are plain
+# tables, so a normal build already applies a new seed row or repair rule.
+# Default target is dev, which writes the same main_* tables the site is built from.
 .PHONY: transform-full-refresh
 transform-full-refresh: ## Rebuild silver + gold from bronze (bronze history is protected)
 	$(DBT_RUN) build --project-dir transform --full-refresh

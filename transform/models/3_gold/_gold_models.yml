@@ -335,7 +335,14 @@ models:
       - name: municipality
         tests: [not_null]
       - name: district
-        tests: [not_null]
+        description: In València, always one of its 19 official districts.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('ine_districts')
+              field: district
+              config:
+                where: "municipality = 'valència'"
       - name: operation_type
         tests:
           - not_null
