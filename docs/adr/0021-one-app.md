@@ -20,10 +20,13 @@ series, the loan table year by year, and price distributions per barrio in Valè
 2. **Port the model against its own answers.** Before the Python was deleted it wrote
    `web/lib/rent.cases.json`: 7 scenarios of buying against renting and 5 of discounts.
    The TypeScript must match the gap between both paths and the break-even year.
-3. **Fix two things on the way.** Community fees, property tax and repairs count against
+3. **Fix what the port showed.** Community fees, property tax and repairs count against
    buying. And both paths spend the same each month: whoever has the cheaper one invests
    the difference. Before, a renter paying more than the owner sank below zero (€503,635
-   in one case). The gap is the same; the figures now mean something.
+   in one case). The gap is the same; the figures now mean something. Buying can also win only for a while (years 10
+   to 23 of a €350,000 flat renting at €1,310), which the old page called "renting stays
+   ahead"; the verdict gives both ends. And each bank product is judged on its own, so
+   free ones do not hide an insurance that loses money.
 4. **Estimate rents where none are read, and say so.** All rentals are in València. A
    flat in a town starts from similar homes' price there times València's rent-to-price
    ratio (6.3% a year in December 2026). Houses start empty: five rentals are not a ratio.
