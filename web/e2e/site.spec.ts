@@ -300,11 +300,7 @@ test("how it works shows the measured effects", async ({ page }) => {
   await expect(page.locator("table")).toContainText("−3%");
 });
 
-test("the front door opens in the visitor's language", async ({ page, browser, baseURL }) => {
-  await page.goto("./");
-  await expect(page).toHaveURL(/\/es\/$/);
-  const other = await browser.newPage({ locale: "en-GB", baseURL });
-  await other.goto("./");
-  await expect(other).toHaveURL(/\/en\/$/);
-  await other.close();
+test("the front door opens in English, whatever the browser speaks, and keeps the search", async ({ page }) => {
+  await page.goto("./?in=paterna");
+  await expect(page).toHaveURL(/\/en\/\?in=paterna$/);
 });
