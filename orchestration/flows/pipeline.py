@@ -121,6 +121,18 @@ def ingest_appraisals() -> None:
     _run([PYTHON, "-m", "extraction.run_appraisals"], cwd=PROJECT_ROOT)
 
 
+@task(name="ingest-home-sales", retries=1, retry_delay_seconds=15, log_prints=True)
+def ingest_home_sales() -> None:
+    """Fetch the ministry's homes sold per town into raw.mivau_home_sales (free)."""
+    _run([PYTHON, "-m", "extraction.run_home_sales"], cwd=PROJECT_ROOT)
+
+
+@task(name="ingest-population", retries=1, retry_delay_seconds=15, log_prints=True)
+def ingest_population() -> None:
+    """Fetch INE's residents per town into raw.ine_population (free)."""
+    _run([PYTHON, "-m", "extraction.run_population"], cwd=PROJECT_ROOT)
+
+
 # Scrapfly bills a flat 25 credits per search page, so `--all` — every source ×
 # every city × sale and rent — is 40 requests and 1 000 credits, the entire free
 # monthly allowance, in a single run. On a weekly cron that overspends the budget
@@ -204,11 +216,14 @@ def run_pipeline(dbt_target: str = "prod", scrape: bool | None = None) -> None:
     except Exception as exc:
         logger.warning("INE ingestion failed (continuing to dbt build): %s", exc)
 
-    # Same rule: a yardstick, not a dependency. The table keeps its last load.
-    try:
-        ingest_appraisals()
-    except Exception as exc:
-        logger.warning("Appraisal ingestion failed (continuing to dbt build): %s", exc)
+    # Same rule: yardsticks, not dependencies. Each table keeps its last load.
+    for name, ingest in (("Appraisal", ingest_appraisals),
+                         ("Home sales", ingest_home_sales),
+                         ("Population", ingest_population)):
+        try:
+            ingest()
+        except Exception as exc:
+            logger.warning("%s ingestion failed (continuing to dbt build): %s", name, exc)
 
     if scrape is None:
         scrape = os.getenv("SCRAPFLY_ENABLED", "false").lower() == "true"

@@ -24,6 +24,14 @@ income as (
     select * from {{ ref('int_district_income') }}
 ),
 
+-- What tenants of flats pay (ADR-0023), under this app's district names.
+official_rents as (
+    select d.municipality, d.district, r.*
+    from {{ ref('official_rents') }} r
+    join {{ ref('ine_districts') }} d on d.ine_district_code = r.ine_code
+    where r.year = (select max(year) from {{ ref('official_rents') }})
+),
+
 price_by_district as (
     select
         municipality,
@@ -69,6 +77,15 @@ select
         then round(p.median_price_eur * 12 / i.net_income_per_household * 100, 1)
     end                                   as rent_pct_of_household_income,
 
+    -- About the district, like income, so the same on every row of it. Flats only,
+    -- whatever the row's property type: few districts rent enough houses.
+    r.year                                as official_rent_year,
+    r.flats                               as official_rent_flats,
+    round(r.flat_ppsqm, 1)                as official_rent_flat_ppsqm,
+    round(r.flat_ppsqm_p25, 1)            as official_rent_flat_ppsqm_p25,
+    round(r.flat_ppsqm_p75, 1)            as official_rent_flat_ppsqm_p75,
+    round(r.flat_eur)                     as official_rent_flat_eur,
+
     -- ADR-0004 refuses to score a listing against fewer than
     -- min_comps_for_benchmark comparables, because a median of one flat is that
     -- flat. This table was publishing exactly that and calling it a district:
@@ -90,3 +107,6 @@ from price_by_district p
 left join income i
   on p.municipality = i.municipality
  and p.district     = i.district
+left join official_rents r
+  on p.municipality = r.municipality
+ and p.district     = r.district

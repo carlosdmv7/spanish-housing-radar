@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from extraction.sources.appraisals import _row, parse_sheet
+from extraction.sources.appraisals import parse_sheet, read_row
 
 HEADER = [
     ["", "Provincia", "Municipio", "Valor tasado de vivienda", "", "", "", "Número de tasaciones", "", ""],
@@ -40,4 +40,4 @@ def test_an_excel_error_cell_is_missing_not_fifteen():
     sheet = SimpleNamespace(row=lambda _i: [
         SimpleNamespace(ctype=xlrd.XL_CELL_ERROR, value=15),
         SimpleNamespace(ctype=xlrd.XL_CELL_NUMBER, value=2294.8)])
-    assert _row(sheet, 0) == [None, 2294.8]
+    assert read_row(sheet, 0) == [None, 2294.8]

@@ -57,6 +57,22 @@ class TestPipeline:
         assert any("build" in c for c in commands)
         assert not any("run_extraction.py" in c for c in commands)
 
+    @pytest.mark.parametrize("feed", ["run_appraisals", "run_home_sales", "run_population"])
+    def test_a_broken_town_feed_never_blocks_the_build(self, feed, monkeypatch):
+        for ingest in (pipeline_mod.ingest_appraisals, pipeline_mod.ingest_home_sales,
+                       pipeline_mod.ingest_population):
+            monkeypatch.setattr(ingest, "retry_delay_seconds", 0)
+
+        def fake(cmd, *_a, **_k):
+            failed = any(feed in part for part in cmd)
+            return MagicMock(returncode=int(failed), stdout="", stderr="boom")
+
+        with patch("orchestration.flows.pipeline.subprocess.run", side_effect=fake) as mock_run:
+            run_pipeline(scrape=False)
+        commands = [" ".join(call.args[0]) for call in mock_run.call_args_list]
+        assert any(feed in c for c in commands)
+        assert any(" build " in f" {c} " for c in commands)
+
     @patch("orchestration.flows.pipeline.subprocess.run", side_effect=_ok_result)
     def test_dbt_target_is_passed_through(self, mock_run):
         run_pipeline(dbt_target="ci", scrape=False)

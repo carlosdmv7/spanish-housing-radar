@@ -3,13 +3,9 @@
 -- Reads from the multi-source spine (int_listings_unioned), which already
 -- applies dq filtering, property-type normalisation, barrio cleaning and
 -- geocoding — so this model only has to pick the most recent snapshot.
--- append_new_columns: see stg_idealista__listings.
-{{ config(
-    materialized='incremental',
-    unique_key='listing_pk',
-    schema='silver',
-    on_schema_change='append_new_columns'
-) }}
+-- A full table: an incremental merge would keep a listing after
+-- int_listings_unioned stops holding it, and show the same flat twice.
+{{ config(materialized='table', schema='silver') }}
 
 with unioned as (
     select * from {{ ref('int_listings_unioned') }}

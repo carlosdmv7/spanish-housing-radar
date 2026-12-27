@@ -111,8 +111,8 @@ a clean clone in three commands.
 flowchart LR
     subgraph SRC["Sources"]
         I["Idealista"]
-        N["INE: price index, income<br/>Ministry: appraisals"]
-        O["Trains, flood zones,<br/>town outlines"]
+        N["INE: price index, income,<br/>population<br/>Ministry: appraisals,<br/>homes sold"]
+        O["Trains, flood zones,<br/>town outlines,<br/>official rents"]
     end
 
     subgraph EXTRACT["Extraction · Python"]
@@ -230,7 +230,8 @@ A warn-level test fires if more than 3% of a city's listings trip the check, whi
 
 ```
 1_bronze   stg_idealista__listings · stg_fotocasa__listings        (sources + light typing)
-           stg_ine__hpi · stg_ine__income · stg_mivau__appraisals  (the official feeds)
+           stg_ine__hpi · stg_ine__income · stg_ine__population    (the official feeds)
+           stg_mivau__appraisals · stg_mivau__home_sales
 2_silver   int_listings_unioned → int_listings_current             (latest snapshot per listing)
                                  → int_listings_screened → _valid   (implausible / stale set aside)
                                  → int_listings_history             (every snapshot, kept)
@@ -241,7 +242,7 @@ A warn-level test fires if more than 3% of a city's listings trip the check, whi
            rpt_opportunities                                       (consumption view for the app)
            rpt_market_context · rpt_market_trend                   (INE: latest quarter + series)
            rpt_district_affordability                              (prices against local income)
-           rpt_town_profile                                        (one row per town: price, income, train, flood)
+           rpt_town_profile                                        (one row per town: price, income, rent, sales, train, flood)
 ```
 
 Every model carries a **grain declaration**, column descriptions, and tests
@@ -321,6 +322,7 @@ and the alternatives I rejected and why.
 | [0019](docs/adr/0019-weekly-alert-from-a-search-link.md) | A **weekly Telegram alert** whose search is a web app link kept as a secret | One buyer, not a subscription service; the filters exist in two languages |
 | [0020](docs/adr/0020-fresh-adverts-suspicious-prices-and-a-budget.md) | "Current" is now **14 days**, homes 35% under similar ones leave the ranking, and a **budget** computed in the browser | An honest big bargain takes one more click; running costs are rough averages |
 | [0021](docs/adr/0021-one-app.md) | **One app**: the Streamlit version is retired once the web app covers what buyers used | No page to explore distributions; dbt docs and SQL are the way in |
+| [0023](docs/adr/0023-official-rents-sales-population.md) | **Rents tenants pay, homes sold and residents** per town, from official sources | Rents are contracts in force, about half of what a new tenant is asked |
 
 ---
 
@@ -337,6 +339,7 @@ make dbt-deps        # install dbt packages (once)
 make extract CITY=valencia OP=sale     # 25 Scrapfly credits per page of ~30 listings
 make ingest-ine                         # free: official INE house-price index → raw.ine_hpi
 make ingest-ine-income                  # free: official INE district household income (annual)
+make ingest-home-sales ingest-population # free: homes sold and residents per town
 make transform                          # dbt run: bronze → silver → gold
 make dbt-test                           # data-quality tests
 make web                                # web app on :3000, with data exported from gold
@@ -409,6 +412,7 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
       *before* buying a page
 - [x] **Attribute-adjusted score** — size, condition, lift and garage (ADR-0016)
 - [x] **Town profiles** — trains, flood zones, income and appraisals (ADR-0017)
+- [x] **Official rents, homes sold and population** for every town (ADR-0023)
 - [x] **Web app for buyers** — static, phone-first, Spanish and English (ADR-0018)
 - [x] **Weekly alert** on Telegram for new homes that match a search (ADR-0019)
 - [x] **One app** — buy or rent, bank discounts and the price trend moved to the web app, and the

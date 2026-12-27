@@ -184,3 +184,51 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [province, municipality, period_date]
+
+  - name: stg_mivau__home_sales
+    description: >
+      Homes sold per covered town and quarter (ADR-0023).
+      Grain: one row per (ine_code, period_date).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [ine_code, period_date]
+    columns:
+      - name: ine_code
+        description: 5-digit INE municipality code, matched from the name at extraction.
+        tests:
+          - not_null
+          - relationships: {to: ref('town_context'), field: ine_code}
+      - name: municipality
+        description: The ministry's own spelling, lower-cased, e.g. "eliana (l')". Not a join key.
+        tests: [not_null]
+      - name: period_date
+        description: Last day of the quarter.
+        tests: [not_null]
+      - name: homes_sold
+        description: New and used homes sold in the quarter. Zero is a real answer in a village.
+        tests: [not_null]
+      - name: is_provisional
+        description: True for the newest quarter, which the ministry later revises.
+        tests: [not_null]
+
+  - name: stg_ine__population
+    description: >
+      Residents per covered town on 1 January of each year (ADR-0023).
+      Grain: one row per (ine_code, year).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [ine_code, year]
+    columns:
+      - name: ine_code
+        description: 5-digit INE municipality code.
+        tests:
+          - not_null
+          - relationships: {to: ref('town_context'), field: ine_code}
+      - name: municipality
+        description: INE's own spelling, lower-cased. Not a join key.
+        tests: [not_null]
+      - name: year
+        tests: [not_null]
+      - name: population
+        description: Registered residents, both sexes.
+        tests: [not_null]
