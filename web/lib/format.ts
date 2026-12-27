@@ -9,7 +9,10 @@ export function formatters(lang: Lang) {
   const date = new Intl.DateTimeFormat(loc, { day: "numeric", month: "short", timeZone: "UTC" });
   const month = new Intl.DateTimeFormat(loc, { month: "long", year: "numeric", timeZone: "UTC" });
   // Spanish puts the sign after the figure; English before it.
-  const eur = (n: number) => (lang === "es" ? `${num.format(n)} €` : `€${num.format(n)}`);
+  const eur = (n: number) => {
+    const whole = Math.round(n) || 0; // never "-0"
+    return lang === "es" ? `${num.format(whole)} €` : `${whole < 0 ? "-" : ""}€${num.format(Math.abs(whole))}`;
+  };
   return {
     num: (n: number) => num.format(n),
     one: (n: number) => one.format(n),

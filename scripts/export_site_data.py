@@ -75,6 +75,14 @@ DISTRICTS_SQL = """
     group by district order by district
 """
 
+# The region's official index is the same for every town, so one series is enough.
+TREND_SQL = """
+    select period_date as period, hpi_index as index
+    from main_gold.rpt_market_trend
+    where municipality = 'valència' and housing_type = 'second_hand' and hpi_index is not null
+    order by period_date
+"""
+
 
 def tidy(v: object) -> object:
     if isinstance(v, date):
@@ -137,7 +145,8 @@ def build(con: duckdb.DuckDBPyConnection) -> dict[str, object]:
     return {
         "listings": listings,
         "areas": {"towns": [clean(r) for r in rows(con, TOWNS_SQL)],
-                  "districts": [clean(r) for r in rows(con, DISTRICTS_SQL)]},
+                  "districts": [clean(r) for r in rows(con, DISTRICTS_SQL)],
+                  "trend": [clean(r) for r in rows(con, TREND_SQL)]},
         "meta": {
             "generated_at": datetime.now(tz=UTC).isoformat(timespec="seconds"),
             "last_seen": max(r["last_seen"] for r in listings),

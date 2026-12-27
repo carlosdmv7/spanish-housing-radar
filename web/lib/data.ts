@@ -17,7 +17,7 @@ let pending: Promise<SiteData> | undefined;
 function load(): Promise<SiteData> {
   pending ??= Promise.all([
     get<SiteData["listings"]>("listings.json"),
-    get<Pick<SiteData, "towns" | "districts">>("areas.json"),
+    get<Pick<SiteData, "towns" | "districts" | "trend">>("areas.json"),
     get<SiteData["meta"]>("meta.json"),
   ]).then(([listings, areas, meta]) => ({ listings, ...areas, meta }))
     .catch((e: unknown) => { pending = undefined; throw e; });

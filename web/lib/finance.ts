@@ -51,10 +51,37 @@ export interface BuyingPlan {
   debts?: number;
   /** Most of the price the bank will lend, in %. */
   bankPct: number;
+  /** How many years you expect to live there. */
+  stay: number;
+  /** Yearly return on savings that do not go into a home, in %. */
+  investPct: number;
+  /** Yearly growth of house prices, rents and upkeep, in %. */
+  growthPct: number;
+  discounts: Discount[];
 }
+
+/** A cut in the interest rate in exchange for a product the bank sells you. */
+export interface Discount {
+  kind: "salary" | "home" | "life" | "pension" | "card";
+  on: boolean;
+  /** Percentage points off the rate. */
+  cut: number;
+  /** Euros a year the product costs. */
+  cost: number;
+}
+
+/** Examples to be replaced with the bank's offer; only the free ones start ticked. */
+export const DEFAULT_DISCOUNTS: Discount[] = [
+  { kind: "salary", on: true, cut: 0.3, cost: 0 },
+  { kind: "home", on: false, cut: 0.1, cost: 250 },
+  { kind: "life", on: false, cut: 0.2, cost: 350 },
+  { kind: "pension", on: false, cut: 0.1, cost: 0 },
+  { kind: "card", on: true, cut: 0.05, cost: 0 },
+];
 
 export const DEFAULT_PLAN: BuyingPlan = {
   depositPct: 20, years: 30, rate: DEFAULT_RATE, young: false, bankPct: 80,
+  stay: 10, investPct: 7, growthPct: 2, discounts: DEFAULT_DISCOUNTS,
 };
 
 type Terms = Pick<BuyingPlan, "depositPct" | "years" | "rate" | "young">;
@@ -110,3 +137,63 @@ export function budget(plan: BuyingPlan): Budget | undefined {
 /** Share of the price to put down so that both the bank and your income allow the loan. */
 export const depositFor = (price: number, plan: BuyingPlan, b: Budget) =>
   Math.max(100 - plan.bankPct, ((price - b.loan) / price) * 100);
+
+/** Years compared: the longest loan the sliders allow. */
+export const HORIZON = 30;
+
+export interface Outlook {
+  /** Euros a month: the rent of a similar home, and what owning costs besides the loan. */
+  rent: number;
+  upkeep: number;
+  investPct: number;
+  growthPct: number;
+}
+
+/** First and last year, both included. */
+export type Stretch = [from: number, to: number];
+
+/**
+ * What you would have at the end of each year if you bought, or if you rented and
+ * invested the deposit, tax and fees instead. Both spend the same every month: whoever
+ * has the cheaper month invests what is left over. Tax and fees are gone for the buyer,
+ * so they count once, as money the renter still has.
+ */
+export function buyOrRent(price: number, plan: Terms, o: Outlook) {
+  const c = costOfBuying(price, plan);
+  const r = plan.rate / 100 / 12;
+  const gain = 1 + o.investPct / 100 / 12;
+  const growth = 1 + o.growthPct / 100;
+  let debt = c.loan, buyer = 0, renter = c.cash, rent = o.rent, upkeep = o.upkeep, value = price;
+  const years = Array.from({ length: HORIZON }, (_, y) => {
+    const payment = y < plan.years ? c.monthly : 0;
+    for (let m = 0; m < 12; m++) {
+      debt = Math.max(0, debt * (1 + r) - payment);
+      const extra = payment + upkeep - rent;
+      buyer = buyer * gain + Math.max(0, -extra);
+      renter = renter * gain + Math.max(0, extra);
+    }
+    value *= growth;
+    rent *= growth;
+    upkeep *= growth;
+    return { buy: value - debt + buyer, rent: renter };
+  });
+  // The last stretch in which buying is ahead. It can end: savings that grow faster
+  // than prices may overtake again after many years.
+  const to = years.findLastIndex((x) => x.buy >= x.rent);
+  const before = years.slice(0, to + 1).findLastIndex((x) => x.buy < x.rent);
+  return { years, wins: to < 0 ? undefined : [before + 2, to + 1] as Stretch };
+}
+
+/** What one product changes a month, given the others you have ticked. */
+export function worthOf(d: Discount, loan: number, plan: Pick<Terms, "rate" | "years">, all: Discount[]) {
+  const others = all.filter((x) => x.on && x.kind !== d.kind);
+  return discounted(loan, plan, [...others, d]).net - discounted(loan, plan, others).net;
+}
+
+/** What the bank's discounts take off the payment each month, less what they cost. */
+export function discounted(loan: number, plan: Pick<Terms, "rate" | "years">, chosen: Pick<Discount, "cut" | "cost">[]) {
+  const rate = Math.max(0, plan.rate - chosen.reduce((a, d) => a + d.cut, 0));
+  const saves = monthlyPayment(loan, plan.rate, plan.years) - monthlyPayment(loan, rate, plan.years);
+  const costs = chosen.reduce((a, d) => a + d.cost, 0) / 12;
+  return { rate, saves, costs, net: saves - costs };
+}

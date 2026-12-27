@@ -88,3 +88,17 @@ export function rentEstimate(l: Listing, all: Listing[], min = 8) {
   return { monthly: median(pool.map((o) => o.ppsqm))! * l.sqm, homes: pool.length,
            scope: pool === near ? "district" as const : "city" as const };
 }
+
+/**
+ * A rough rent for a flat in a town, where no rentals are read: what similar flats ask
+ * there, times the yearly rent València's flats bring for each euro they cost. Houses
+ * are left out, as too few are for rent to know their ratio.
+ */
+export function rentFromPrice(l: Listing, all: Listing[], min = 8) {
+  if (l.type !== "apartment") return undefined;
+  const flats = (op: Listing["op"]) => all.filter((o) => o.op === op && o.type === "apartment" && o.town === "valència" && !o.encumbrance).map((o) => o.ppsqm);
+  const rents = flats("rent"), prices = flats("sale");
+  if (rents.length < min || prices.length < min) return undefined;
+  const yearly = (median(rents)! * 12) / median(prices)!;
+  return { monthly: (expectedPrice(l) * yearly) / 12, yearly };
+}

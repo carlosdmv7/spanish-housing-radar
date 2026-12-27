@@ -107,9 +107,13 @@ export interface Meta {
   effects: Effect[];
 }
 
+/** One quarter of the INE's second-hand price index for the region. */
+export interface TrendPoint { period: string; index: number }
+
 export interface SiteData {
   listings: Listing[];
   towns: Town[];
   districts: District[];
+  trend?: TrendPoint[];
   meta: Meta;
 }

@@ -1,5 +1,6 @@
 import type { Seen } from "./filters";
 import type { Listing } from "./types";
+import { HORIZON, type Stretch } from "./finance";
 
 export const LANGS = ["es", "en"] as const;
 export type Lang = (typeof LANGS)[number];
@@ -112,6 +113,42 @@ const en = {
     dates: (first: string, last: string) => `First seen ${first}, last seen ${last}.`,
   },
 
+  rentOrBuy: {
+    title: "Buy or rent?",
+    verdict: (wins?: Stretch) => {
+      if (!wins) return "Renting works out better, however long you stay.";
+      const [from, to] = wins;
+      if (to < HORIZON) return from === to ? `Buying only works out better if you stay ${from} years.` : `Buying works out better if you stay between ${from} and ${to} years.`;
+      return from === 1 ? "Buying works out better from the first year." : `Buying works out better if you stay ${from} years or more.`;
+    },
+    noRent: "Too few rentals of this kind to suggest a rent.", typeRent: "Type a rent to compare.",
+    rent: "Monthly rent of a similar home", rentFrom: "Suggested from the adverts, by size.",
+    rentRough: (pct: string) => `A rough estimate, because we read no rentals in the towns: in València a flat's yearly rent is about ${pct} of its price. Look at some rentals here and correct it.`,
+    stay: "Years you would stay", invest: "Return if you invest your savings", growth: "Yearly rise in prices and rents",
+    buying: "Buying", renting: "Renting",
+    better: (n: number, buy: boolean, by: string) => `After ${n} ${n === 1 ? "year" : "years"}, ${buy ? "buying" : "renting"} leaves you ${by} better off.`,
+    same: (n: number) => `After ${n} ${n === 1 ? "year" : "years"}, both leave you about the same.`,
+    ifGrowth: (rate: string, wins?: Stretch) => `If prices rose ${rate} a year, ${!wins ? "renting would always be better."
+      : wins[1] < HORIZON ? `buying would be better from year ${wins[0]} to year ${wins[1]}.` : `buying would be better from year ${wins[0]}.`}`,
+    chart: "What you would have each year", year: "Year",
+    how: "Buying: what the home is worth minus what you owe. Renting: the deposit, tax and fees, invested instead. Whoever pays less each month invests the difference.",
+    limits: "Nobody knows the future return or price rise, so try several. Not counted: selling costs and taxes on gains.",
+  },
+
+  discounts: {
+    title: "Are the bank's discounts worth it?",
+    lead: (rate: string) => `The bank lowers the rate if you take its products. These are examples: type in your offer. We start from ${rate}, which should be the rate without discounts.`,
+    kind: { salary: "Salary paid in", home: "Home insurance", life: "Life insurance", pension: "Pension plan", card: "Card or direct debits" },
+    cut: "Off the rate (points)", cost: "Cost a year (€)",
+    rate: "Rate with discounts", saves: "Off the payment", costs: "Cost of the products",
+    gains: (net: string) => `saves ${net} a month`, loses: (net: string) => `loses ${net} a month`,
+    better: (net: string) => `Without the ones that lose money you would save ${net} a month.`,
+    worth: (net: string) => `Worth it: you save ${net} a month.`,
+    notWorth: (net: string) => `Not worth it: you lose ${net} a month.`,
+    even: "It makes no difference.",
+    note: "If you would buy an insurance anyway, count only what the bank's costs on top.",
+  },
+
   budget: {
     button: "What can I afford?", title: "What you can afford",
     savings: "Savings", income: "Net income/month", debts: "Other loans/month", bank: "The bank lends up to",
@@ -170,6 +207,8 @@ const en = {
     asking: (pct: string) => `flats ask ${pct} more`,
     see: "See homes", floodMap: "Official flood map", clear: "Clear",
     market: (pct: string, when: string) => `Second-hand prices in the Comunitat Valenciana rose ${pct} in a year (INE, ${when}).`,
+    trend: "How prices have changed", trendSince: (when: string) => `Change since ${when}`,
+    trendNote: "Official index of what second-hand homes sold for in the whole Comunitat Valenciana (INE). It covers the region, not each town.",
     mapLabel: "Map of towns coloured by the chosen figure", less: "less", more: "more",
   },
 
@@ -308,6 +347,42 @@ const es: Dict = {
     dates: (first, last) => `Vista por primera vez el ${first} y por última el ${last}.`,
   },
 
+  rentOrBuy: {
+    title: "¿Comprar o alquilar?",
+    verdict: (wins) => {
+      if (!wins) return "Alquilar sale mejor, te quedes los años que te quedes.";
+      const [from, to] = wins;
+      if (to < HORIZON) return from === to ? `Comprar solo sale mejor si te quedas ${from} años.` : `Comprar sale mejor si te quedas entre ${from} y ${to} años.`;
+      return from === 1 ? "Comprar sale mejor desde el primer año." : `Comprar sale mejor si te quedas ${from} años o más.`;
+    },
+    noRent: "Hay muy pocos alquileres de este tipo para sugerir uno.", typeRent: "Escribe un alquiler para comparar.",
+    rent: "Alquiler al mes de una similar", rentFrom: "Sugerido por los anuncios, según el tamaño.",
+    rentRough: (pct) => `Estimación aproximada, porque en los pueblos no leemos alquileres: en València, el alquiler de un año ronda el ${pct} del precio del piso. Mira algunos alquileres de aquí y corrígelo.`,
+    stay: "Años que te quedarías", invest: "Rentabilidad si inviertes tus ahorros", growth: "Subida anual de precios y alquileres",
+    buying: "Comprando", renting: "Alquilando",
+    better: (n, buy, by) => `Al cabo de ${n} ${n === 1 ? "año" : "años"}, ${buy ? "comprando" : "alquilando"} acabas con ${by} más.`,
+    same: (n) => `Al cabo de ${n} ${n === 1 ? "año" : "años"} acabas más o menos igual.`,
+    ifGrowth: (rate, wins) => `Si los precios subieran un ${rate} al año, ${!wins ? "siempre saldría mejor alquilar."
+      : wins[1] < HORIZON ? `comprar saldría mejor entre el año ${wins[0]} y el ${wins[1]}.` : `comprar saldría mejor desde el año ${wins[0]}.`}`,
+    chart: "Lo que tendrías cada año", year: "Año",
+    how: "Comprando: lo que vale la vivienda menos lo que debes. Alquilando: la entrada, el impuesto y los gastos, invertidos. Quien paga menos cada mes invierte la diferencia.",
+    limits: "Nadie sabe cuánto rentará el dinero ni cuánto subirán los precios: prueba varios valores. No incluye los gastos de vender ni los impuestos sobre las ganancias.",
+  },
+
+  discounts: {
+    title: "¿Compensan las bonificaciones del banco?",
+    lead: (rate) => `El banco baja el interés si contratas sus productos. Estos son ejemplos: escribe los de tu oferta. Partimos del ${rate}, que debe ser el interés sin bonificar.`,
+    kind: { salary: "Nómina domiciliada", home: "Seguro de hogar", life: "Seguro de vida", pension: "Plan de pensiones", card: "Tarjeta o recibos" },
+    cut: "Baja el interés (puntos)", cost: "Cuesta al año (€)",
+    rate: "Interés bonificado", saves: "Baja la cuota", costs: "Cuestan los productos",
+    gains: (net) => `ahorra ${net} al mes`, loses: (net) => `pierde ${net} al mes`,
+    better: (net) => `Sin los que te hacen perder dinero ahorrarías ${net} al mes.`,
+    worth: (net) => `Compensa: ahorras ${net} al mes.`,
+    notWorth: (net) => `No compensa: pierdes ${net} al mes.`,
+    even: "Te quedas igual.",
+    note: "Si ibas a contratar un seguro de todas formas, cuenta solo lo que cueste de más el del banco.",
+  },
+
   budget: {
     button: "¿Cuánto puedo pagar?", title: "Lo que puedes pagar",
     savings: "Ahorros", income: "Ingresos netos/mes", debts: "Otros préstamos/mes", bank: "El banco presta hasta",
@@ -366,6 +441,8 @@ const es: Dict = {
     asking: (pct) => `los pisos piden un ${pct} más`,
     see: "Ver viviendas", floodMap: "Mapa oficial de inundación", clear: "Borrar",
     market: (pct, when) => `La vivienda de segunda mano en la Comunitat Valenciana subió un ${pct} en un año (INE, ${when}).`,
+    trend: "Cómo han cambiado los precios", trendSince: (when) => `Cambio desde ${when}`,
+    trendNote: "Índice oficial del precio de venta de la vivienda de segunda mano en toda la Comunitat Valenciana (INE). Es de toda la región, no de cada pueblo.",
     mapLabel: "Mapa de pueblos coloreado por el dato elegido", less: "menos", more: "más",
   },
 

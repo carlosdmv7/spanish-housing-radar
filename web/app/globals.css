@@ -210,6 +210,32 @@ tr:first-child > *, thead + tbody tr:first-child > * { border-top: 0; }
 details summary { cursor: pointer; color: var(--rust); font-size: .9rem; min-height: 32px; }
 details table { max-width: 420px; font-size: .9rem; }
 details th, details td { padding: 4px 0; }
+.lines { margin: 0; }
+.lines figcaption { font-weight: 600; }
+.lines svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
+.lines path { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.lines path.one { stroke: var(--rust-500); }
+.lines path.two { stroke: #128C78; }
+.lines circle { stroke: var(--white); stroke-width: 2; }
+.lines circle.one, .lines-read i.one { fill: var(--rust-500); background: var(--rust-500); }
+.lines circle.two, .lines-read i.two { fill: #128C78; background: #128C78; }
+.lines .grid { stroke: var(--border); }
+.lines .axis { stroke: var(--muted); }
+.lines .cross { stroke: var(--muted); stroke-dasharray: 3 3; }
+.lines text { fill: var(--muted); font-size: 14px; }
+.lines-read { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: .92rem; font-variant-numeric: tabular-nums; }
+.lines-read i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.two { display: grid; gap: 20px; }
+.two > * { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.two ul { margin: 0; padding-left: 18px; }
+.trend .lines { max-width: 640px; }
+.discounts > div { display: grid; gap: 12px; }
+.discounts .pair { gap: 8px 28px; }
+.discounts td input { width: 76px; text-align: right; }
+.discounts .check { min-height: 44px; }
+.discounts .check small { display: block; font-weight: 400; font-size: .82rem; }
+.discounts .off td { opacity: .55; }
+.discounts thead th { font-size: .82rem; color: var(--muted); padding-left: 8px; text-align: right; }
 .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0; }
 .figures .lead dd:first-of-type { font-size: 1.7rem; }
 .slider { display: grid; grid-template-columns: 1fr auto; font-size: .95rem; }
@@ -278,6 +304,8 @@ td small { display: block; color: var(--muted); font-size: .8rem; }
   .area-map { order: 0; position: sticky; top: calc(var(--bar) + 16px); align-self: start; }
   .area-map .map { height: min(620px, 72vh); }
   .cols { grid-template-columns: 1fr 1fr; align-items: start; }
+  .two { grid-template-columns: 2fr 3fr; gap: 32px; }
+  .lines text { font-size: 12px; }
 }
 @media (min-width: 1000px) {
   .split, .split.show-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); }
