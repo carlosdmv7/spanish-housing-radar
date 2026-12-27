@@ -25,7 +25,7 @@ export function formatters(lang: Lang) {
     pct: (share: number) => `${num.format(Math.abs(share * 100))}%`.replace("%", lang === "es" ? " %" : "%"),
     /** A share that is small but not nothing must not read as 0%. */
     share: (v: number) => `${v > 0 && v < 0.01 ? "<" : ""}${num.format(v > 0 && v < 0.01 ? 1 : v * 100)}${lang === "es" ? " %" : "%"}`,
-    signedOne: (n: number) => `${n < 0 ? "−" : "+"}${one.format(Math.abs(n))}${lang === "es" ? " %" : "%"}`,
+    signedOne: (n: number) => `${Math.abs(n) < 0.05 ? "" : n < 0 ? "−" : "+"}${one.format(Math.abs(n))}${lang === "es" ? " %" : "%"}`,
     day: (iso: string) => day.format(new Date(iso)),
     date: (iso: string) => date.format(new Date(iso)),
     month: (iso: string) => month.format(new Date(iso)),

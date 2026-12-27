@@ -47,7 +47,7 @@ const tidy = (rows: (string | number | undefined | false)[][]) =>
   rows.map(([a, b, c]) => [a, b || undefined, c || undefined] as Row["detail"][number]);
 
 const range = (low: number | undefined, high: number | undefined, t: Dict, f: Format) =>
-  low && high ? t.areas.middleHalf(f.num(low), f.num(high)) : undefined;
+  low && high && low < high ? t.areas.middleHalf(f.num(low), f.num(high)) : undefined;
 
 const townRow = (x: Town, home: HomeKind, homes: number, inBudget: number | undefined, t: Dict, f: Format): Row => {
   const r = t.areas.row, city = x.municipality === CITY, flat = home === "flat";
@@ -73,7 +73,7 @@ const townRow = (x: Town, home: HomeKind, homes: number, inBudget: number | unde
       [r.appraised, x.appraised_ppsqm && f.ppsqm(x.appraised_ppsqm),
         x.asking_over_appraised_pct && t.areas.asking(f.pct(x.asking_over_appraised_pct / 100))],
       [r.officialRent, x.official_rent_flat_eur && f.eur(x.official_rent_flat_eur) + t.perMonth,
-        x.official_rent_flat_ppsqm && `${f.ppsqm(x.official_rent_flat_ppsqm, true)}, ${x.official_rent_year}`],
+        x.official_rent_flat_ppsqm && x.official_rent_year && `${f.ppsqm(x.official_rent_flat_ppsqm, true)}, ${x.official_rent_year}`],
       [r.income, x.net_income_per_household && f.eur(x.net_income_per_household), x.income_year?.toString()],
       [r.years, x.years_of_household_income && t.areas.yearsUnit(f.one(x.years_of_household_income))],
       [r.people, x.population && f.num(x.population),
@@ -101,7 +101,7 @@ const districtRow = (x: District, t: Dict, f: Format): Row => {
       [r.years, x.years_of_household_income && t.areas.yearsUnit(f.one(x.years_of_household_income))],
       [r.rent, x.rent_median_eur && f.eur(x.rent_median_eur) + t.perMonth, x.rent_median_ppsqm && f.ppsqm(x.rent_median_ppsqm, true)],
       [r.officialRent, x.official_rent_flat_eur && f.eur(x.official_rent_flat_eur) + t.perMonth,
-        x.official_rent_flat_ppsqm && `${f.ppsqm(x.official_rent_flat_ppsqm, true)}, ${x.official_rent_year}`],
+        x.official_rent_flat_ppsqm && x.official_rent_year && `${f.ppsqm(x.official_rent_flat_ppsqm, true)}, ${x.official_rent_year}`],
       [r.rentShare, x.rent_pct_of_household_income && f.pct(x.rent_pct_of_household_income / 100)],
     ]),
   };
@@ -169,7 +169,7 @@ function Compare({ data }: { data: SiteData }) {
       .sort((a, b) => last(a) - last(b) || order(a) - order(b) || a.name.localeCompare(b.name, "ca"));
   }, [data, kind, metric, byPrice, build, t, f]);
   const known = rows.flatMap((r) => r.value[metric] ?? []);
-  const max = Math.max(...known, 0.0001);
+  const max = Math.max(...known);
   const colour = useMemo(() => quantileColour(known), [known.join()]); // eslint-disable-line
   const paint = useMemo(() => Object.fromEntries(rows.map((r): [string, Paint] => {
     const v = r.value[metric];
@@ -247,7 +247,7 @@ function Compare({ data }: { data: SiteData }) {
               <li key={r.id}><button aria-pressed={picked.includes(r.id)} onClick={() => pick(r.id)}>
                 <span>{r.name}{byPrice && v !== undefined && <small> {t.areas.basis(kind === "districts" ? "flat" : home, r.n, r.few)}</small>}</span>
                 <span className="num">{v === undefined && byPrice && r.instead ? <small>{r.instead}</small> : show(metric, v, t, f)}</span>
-                <i style={{ width: `${v === undefined ? 0 : (v / max) * 100}%` }} />
+                <i style={{ width: `${v === undefined || max <= 0 ? 0 : Math.max(0, v / max) * 100}%` }} />
               </button></li>
             );
           })}

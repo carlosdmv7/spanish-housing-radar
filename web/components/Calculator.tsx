@@ -11,7 +11,8 @@ import { Footer, useLang } from "./Shell";
 export function Calculator() {
   const { t } = useLang();
   const [query, setQuery] = useQuery();
-  const price = Math.max(0, Number(new URLSearchParams(query).get("price")) || 0);
+  const typed = Number(new URLSearchParams(query).get("price"));
+  const price = Number.isFinite(typed) && typed > 0 ? typed : 0;
   const [stored, change] = usePlan();
   const plan = { ...stored, depositPct: Math.max(stored.depositPct, 100 - stored.bankPct) };
   const [upkeep, setUpkeep] = useState(UPKEEP.flat);
@@ -24,7 +25,7 @@ export function Calculator() {
           onChange={(e) => setQuery(Number(e.target.value) > 0 ? `?price=${Number(e.target.value)}` : "")} /></label>
       {price > 0 && <>
         <Costs price={price} {...{ plan, change, upkeep, setUpkeep }} />
-        <BuyOrRent price={price} {...{ plan, change, upkeep }} />
+        <BuyOrRent price={price} {...{ plan, change, upkeep }} noted={false} />
       </>}
       <Footer />
     </div>

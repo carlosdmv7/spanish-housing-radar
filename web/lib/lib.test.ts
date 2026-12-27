@@ -8,7 +8,7 @@ import { formatters, placeName } from "./format";
 import { decode } from "./saved";
 import { quantileColour, RAMP } from "./scale";
 import type { Listing } from "./types";
-import { areaPrices, comparables, gap, officialRent, rentEstimate, rentFromPrice, steps, tierOf } from "./verdict";
+import { areaPrices, comparables, gap, gapPct, officialRent, rentEstimate, rentFromPrice, steps, tierOf, tooCheap } from "./verdict";
 
 const home = (over: Partial<Listing> = {}): Listing => ({
   id: "1", area: "valència/russafa", url: "https://example.test/1", town: "valència",
@@ -71,6 +71,10 @@ test("a paid product is judged on its own, not behind the free ones", () => {
   expect(of("home")).toBeLessThan(-10);
   expect(of("life")).toBeLessThan(-10);
 });
+test("a change never reads as plus or minus zero", () => {
+  const f = formatters("en");
+  expect([f.signedOne(-0.04), f.signedOne(0), f.signedOne(-1.2), f.signedOne(8.1)]).toEqual(["0%", "0%", "−1.2%", "+8.1%"]);
+});
 test("money never reads as minus zero", () => {
   expect(formatters("en").eur(-0.4)).toBe("€0");
   expect(formatters("en").eur(-14_000)).toBe("-€14,000");
@@ -118,6 +122,7 @@ describe("filters", () => {
     expect(togglePlace(["towns"], "paterna")).toEqual(["paterna"]);
     expect(togglePlace(["paterna", "valència/russafa"], "towns")).toEqual(["valència/russafa", "towns"]);
     expect(togglePlace(["valència", "paterna"], "valència/russafa")).toEqual(["paterna", "valència/russafa"]);
+    expect(togglePlace(["valència/russafa", "paterna"], "valència")).toEqual(["paterna", "valència"]);
     expect(togglePlace(["towns"], "valència")).toEqual(["towns", "valència"]);
     expect(togglePlace(["paterna"], "paterna")).toEqual([]);
   });
@@ -176,9 +181,19 @@ describe("budget", () => {
 describe("verdict", () => {
   const off = (pct: number, over: Partial<Listing> = {}) => home({ expected_ppsqm: 1000, ppsqm: 1000 + pct * 10, ...over });
   test.each([
-    [-32, "great_deal"], [-25, "great_deal"], [-24, "good_deal"], [-8, "good_deal"], [-7.4, "fair"], [0, "fair"],
+    [-32, "great_deal"], [-25, "great_deal"], [-24.5, "great_deal"], [-24, "good_deal"], [-8, "good_deal"], [-7.4, "fair"], [0, "fair"],
     [7, "fair"], [8, "overpriced"], [24, "overpriced"], [25, "very_overpriced"],
   ])("%d% off similar homes always reads %s", (pct, tier) => expect(tierOf(off(pct))).toBe(tier));
+  test("the sentence, the label and the group read the same figure", () => {
+    const f = formatters("en");
+    for (let ppsqm = 500; ppsqm <= 1500; ppsqm++) {
+      const l = home({ ppsqm, expected_ppsqm: 1000 });
+      const shown = Math.abs(gapPct(l));
+      expect(f.pct(gapPct(l) / 100)).toBe(`${shown}%`);
+      expect(tierOf(l) === "fair").toBe(shown < 8);
+      expect(tooCheap(l)).toBe(ppsqm < 1000 && shown >= 35);
+    }
+  });
   test("a comparison with a whole city or comarca never earns the strong labels", () => {
     expect(tierOf(off(-32, { level: "city" }))).toBe("good_deal");
     expect(tierOf(off(40, { level: "comarca" }))).toBe("overpriced");

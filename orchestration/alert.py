@@ -20,6 +20,7 @@ import argparse
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 import html
+import math
 import os
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
@@ -34,7 +35,7 @@ MAX_SCRAPE_AGE_DAYS = 3
 # The web app's own defaults and limits (web/lib/filters.ts, web/lib/verdict.ts).
 RECENT_DAYS = 14
 SEEN = {7, 14, 30, 60}
-TOO_CHEAP = -0.345
+TOO_CHEAP = -35
 HIDDEN = {"occupied", "bare_ownership", "auction"}
 TOWNS, CITY = "towns", "valència"
 
@@ -137,9 +138,14 @@ def gap(h: dict) -> float:
     return h["ppsqm"] / h["expected_ppsqm"] - 1
 
 
+def gap_pct(h: dict) -> int:
+    """Whole percent, halves away from zero, as the web app shows it (gapPct)."""
+    return int(math.copysign(math.floor(abs(gap(h) * 100) + 0.5), gap(h)))
+
+
 def too_cheap(h: dict) -> bool:
     """So far below similar homes that the advert probably leaves something out."""
-    return not h["encumbrance"] and gap(h) < TOO_CHEAP
+    return not h["encumbrance"] and gap_pct(h) <= TOO_CHEAP
 
 
 def money(n: float, lang: str) -> str:
@@ -148,7 +154,7 @@ def money(n: float, lang: str) -> str:
 
 def line(h: dict, search: Search) -> str:
     t = TEXT[search.lang]
-    pct = round(gap(h) * 100)
+    pct = gap_pct(h)
     verdict = t["same"] if pct == 0 else t["less" if pct < 0 else "over"].format(p=abs(pct))
     place = ", ".join(x.title() for x in (h["barrio"], h["town"]) if x)
     facts = [f"{h['rooms']} {t['rooms']}"] if h["rooms"] else []

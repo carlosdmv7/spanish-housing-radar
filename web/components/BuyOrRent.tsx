@@ -15,16 +15,20 @@ interface Props {
   suggested?: number;
   /** Set when that figure comes from this share of the price and not from rentals. */
   rough?: number;
+  /** Whether rentals were looked for: the calculator only knows a price. */
+  noted?: boolean;
   /** What tenants in the area already pay for this size: median and middle half. */
   official?: { mid: number; low: number; high: number; year: number };
 }
 
 /** Is it better to buy this home, or to rent one like it and invest the savings? */
-export function BuyOrRent({ price, plan, change, upkeep, suggested, rough, official }: Props) {
+export function BuyOrRent({ price, plan, change, upkeep, suggested, rough, official, noted = true }: Props) {
   const { lang, t, f } = useLang();
   const r = t.rentOrBuy;
   const percent = (n: number) => `${f.one(n)}${lang === "es" ? " %" : "%"}`;
   const [rent, setRent] = useState(suggested && Math.round(suggested / 10) * 10);
+  /** Still the figure we suggested, not one the reader chose. */
+  const ours = suggested !== undefined && rent === Math.round(suggested / 10) * 10;
   const run = useMemo(() => (growthPct: number, monthly = rent ?? 0) =>
     buyOrRent(price, plan, { rent: monthly, upkeep, investPct: plan.investPct, growthPct, sellPct: SELLING }), [price, plan, rent, upkeep]);
   const { years, wins } = useMemo(() => run(plan.growthPct), [run, plan.growthPct]);
@@ -40,13 +44,13 @@ export function BuyOrRent({ price, plan, change, upkeep, suggested, rough, offic
       <div className="two">
         <div>
           {rent ? <div><p className="fine">{r.at(f.eur(rent))}</p><p className="big"><strong>{r.verdict(wins)}</strong></p></div>
-            : <p className="notice">{suggested === undefined && `${r.noRent} `}{r.typeRent}</p>}
+            : <p className="notice">{noted && suggested === undefined && `${r.noRent} `}{r.typeRent}</p>}
           <label className="field">
             <small>{r.rent}</small>
             <input type="number" inputMode="numeric" placeholder="€" min={0} step={10} value={rent ?? ""}
               onChange={(e) => setRent(e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)))} />
           </label>
-          {rent !== undefined && suggested !== undefined && <p className="fine">{rough === undefined ? r.rentFrom : r.rentRough(f.one(rough * 100) + (lang === "es" ? " %" : "%"))}</p>}
+          {ours && <p className="fine">{rough === undefined ? r.rentFrom : r.rentRough(f.one(rough * 100) + (lang === "es" ? " %" : "%"))}</p>}
           {official && <p className="fine">{r.official(f.eur(official.mid), f.eur(official.low), f.eur(official.high), official.year)}{" "}
             {rent !== official.mid && <button className="link inline" onClick={() => setRent(official.mid)}>{r.useOfficial(f.eur(official.mid))}</button>}</p>}
           {!!rent && <>
@@ -62,7 +66,7 @@ export function BuyOrRent({ price, plan, change, upkeep, suggested, rough, offic
             series={[{ name: r.buying, tone: "one", values: years.map((y) => y.buy) },
                      { name: r.renting, tone: "two", values: years.map((y) => y.rent) }]} />
           <ul className="fine">{official && rent !== official.mid && <li>{r.ifRent(f.eur(official.mid), run(plan.growthPct, official.mid).wins)}</li>}{[plan.growthPct - 1, plan.growthPct + 1].map((g) => (
-            <li key={g}>{r.ifGrowth(percent(g), run(g).wins)}</li>
+            <li key={g}>{r.ifGrowth(percent(Math.abs(g)), Math.sign(g), run(g).wins)}</li>
           ))}</ul>
         </div>}
       </div>

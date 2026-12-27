@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { DEFAULTS, parse, RECENT_DAYS, search, SEEN, serialise, SORTS, togglePlace, TOWNS, type Filters, type Seen, type Sort } from "@/lib/filters";
+import { CITY, DEFAULTS, parse, RECENT_DAYS, search, SEEN, serialise, SORTS, togglePlace, TOWNS, type Filters, type Seen, type Sort } from "@/lib/filters";
 import { list, useQuery } from "@/lib/nav";
 import type { HomeType, SiteData } from "@/lib/types";
 import { quantileColour, RAMP } from "@/lib/scale";
@@ -74,6 +74,9 @@ function Homes({ data }: { data: SiteData }) {
     }
     return { areas, range: known.length > 1 ? [Math.min(...known), Math.max(...known)] as const : undefined };
   }, [homes, data, filters.op, priced, t, f]);
+
+  const selected = useMemo(() => (filters.areas.includes(TOWNS)
+    ? [...filters.areas, ...data.towns.map((x) => x.municipality).filter((x) => x !== CITY)] : filters.areas), [filters.areas, data]);
 
   // Ordered by value, the ones too cheap to believe come last: show them apart, first.
   const odd = useMemo(() => (filters.sort === "value" ? results.filter(tooCheap) : []), [results, filters.sort]);
@@ -157,7 +160,7 @@ function Homes({ data }: { data: SiteData }) {
             {placeLabel(a, t)} <Icon name="close" />
           </button>
         ))}
-        {filters.areas.length === 0 && <button className="chip plain" onClick={() => pick(TOWNS)}>{t.filters.onlyTowns}</button>}
+        {filters.areas.length === 0 && homes.some((l) => l.town !== CITY) && <button className="chip plain" onClick={() => pick(TOWNS)}>{t.filters.onlyTowns}</button>}
         {dirty && <button className="link" onClick={() => change({ ...DEFAULTS, op: filters.op, sort: filters.sort, maxPrice: undefined, minRooms: undefined, minSqm: undefined, type: undefined })}>{t.filters.clear}</button>}
         {filters.op === "sale" && <Budget onApply={(maxPrice) => change({ maxPrice })} />}
         <label className="sort"><span>{t.filters.sort}</span>
@@ -186,7 +189,7 @@ function Homes({ data }: { data: SiteData }) {
         </section>
         <section className="map-pane" aria-label={t.map}>
           {(wide || view === "map") && (
-            <AreaMap shapes="homes" paint={paint.areas} selected={filters.areas} onPick={pick} label={t.mapLabel} />
+            <AreaMap shapes="homes" paint={paint.areas} selected={selected} onPick={pick} label={t.mapLabel} />
           )}
           <div className="map-hint">
             <p>{t.mapHint}</p>

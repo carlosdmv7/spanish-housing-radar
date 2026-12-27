@@ -150,7 +150,7 @@ const en = {
     official: (mid: string, low: string, high: string, year: number) => `Tenants here already pay about ${mid} for this size, and half of them between ${low} and ${high} (tax data, ${year}). Many are older contracts: a new one usually costs more.`,
     useOfficial: (rent: string) => `Use ${rent}`,
     ifRent: (rent: string, wins?: Stretch) => `At ${rent} a month, what tenants already pay, ${!wins ? "renting would always be better."
-      : wins[1] < HORIZON ? `buying would be better from year ${wins[0]} to year ${wins[1]}.` : `buying would be better from year ${wins[0]}.`}`,
+      : wins[1] < HORIZON ? `buying would be better ${wins[0] === wins[1] ? `only in year ${wins[0]}` : `from year ${wins[0]} to year ${wins[1]}`}.` : `buying would be better from year ${wins[0]}.`}`,
     verdict: (wins?: Stretch) => {
       if (!wins) return "Renting works out better, however long you stay.";
       const [from, to] = wins;
@@ -164,8 +164,8 @@ const en = {
     buying: "Buying", renting: "Renting",
     better: (n: number, buy: boolean, by: string) => `After ${n} ${n === 1 ? "year" : "years"}, ${buy ? "buying" : "renting"} leaves you ${by} better off.`,
     same: (n: number) => `After ${n} ${n === 1 ? "year" : "years"}, both leave you about the same.`,
-    ifGrowth: (rate: string, wins?: Stretch) => `If prices rose ${rate} a year, ${!wins ? "renting would always be better."
-      : wins[1] < HORIZON ? `buying would be better from year ${wins[0]} to year ${wins[1]}.` : `buying would be better from year ${wins[0]}.`}`,
+    ifGrowth: (rate: string, sign: number, wins?: Stretch) => `If prices ${sign === 0 ? "did not change" : `${sign > 0 ? "rose" : "fell"} ${rate} a year`}, ${!wins ? "renting would always be better."
+      : wins[1] < HORIZON ? `buying would be better ${wins[0] === wins[1] ? `only in year ${wins[0]}` : `from year ${wins[0]} to year ${wins[1]}`}.` : `buying would be better from year ${wins[0]}.`}`,
     chart: "What you would have each year", year: "Year",
     how: "Buying: what you would keep if you sold, after paying off the loan. Renting: the deposit, tax and fees, invested instead. Whoever pays less each month invests the difference.",
     limits: (sell: string) => `Selling is taken to cost ${sell} of the price (agency and VAT). Nobody knows the future return or price rise, so try several. Taxes on gains are not counted.`,
@@ -450,7 +450,7 @@ const es: Dict = {
     official: (mid, low, high, year) => `Los inquilinos de aquí ya pagan unos ${mid} por este tamaño, y la mitad entre ${low} y ${high} (datos fiscales de ${year}). Muchos contratos son antiguos: uno nuevo suele costar más.`,
     useOfficial: (rent) => `Usar ${rent}`,
     ifRent: (rent, wins) => `Con ${rent} al mes, lo que ya pagan los inquilinos, ${!wins ? "siempre saldría mejor alquilar."
-      : wins[1] < HORIZON ? `comprar saldría mejor entre el año ${wins[0]} y el ${wins[1]}.` : `comprar saldría mejor desde el año ${wins[0]}.`}`,
+      : wins[1] < HORIZON ? `comprar saldría mejor ${wins[0] === wins[1] ? `solo en el año ${wins[0]}` : `entre el año ${wins[0]} y el ${wins[1]}`}.` : `comprar saldría mejor desde el año ${wins[0]}.`}`,
     verdict: (wins) => {
       if (!wins) return "Alquilar sale mejor, te quedes los años que te quedes.";
       const [from, to] = wins;
@@ -464,8 +464,8 @@ const es: Dict = {
     buying: "Comprando", renting: "Alquilando",
     better: (n, buy, by) => `Al cabo de ${n} ${n === 1 ? "año" : "años"}, ${buy ? "comprando" : "alquilando"} acabas con ${by} más.`,
     same: (n) => `Al cabo de ${n} ${n === 1 ? "año" : "años"} acabas más o menos igual.`,
-    ifGrowth: (rate, wins) => `Si los precios subieran un ${rate} al año, ${!wins ? "siempre saldría mejor alquilar."
-      : wins[1] < HORIZON ? `comprar saldría mejor entre el año ${wins[0]} y el ${wins[1]}.` : `comprar saldría mejor desde el año ${wins[0]}.`}`,
+    ifGrowth: (rate, sign, wins) => `Si los precios ${sign === 0 ? "no cambiaran" : `${sign > 0 ? "subieran" : "bajaran"} un ${rate} al año`}, ${!wins ? "siempre saldría mejor alquilar."
+      : wins[1] < HORIZON ? `comprar saldría mejor ${wins[0] === wins[1] ? `solo en el año ${wins[0]}` : `entre el año ${wins[0]} y el ${wins[1]}`}.` : `comprar saldría mejor desde el año ${wins[0]}.`}`,
     chart: "Lo que tendrías cada año", year: "Año",
     how: "Comprando: lo que te quedaría si vendieras, después de pagar el préstamo. Alquilando: la entrada, el impuesto y los gastos, invertidos. Quien paga menos cada mes invierte la diferencia.",
     limits: (sell) => `Suponemos que vender cuesta un ${sell} del precio (agencia e IVA). Nadie sabe cuánto rentará el dinero ni cuánto subirán los precios: prueba varios valores. No incluye los impuestos sobre las ganancias.`,

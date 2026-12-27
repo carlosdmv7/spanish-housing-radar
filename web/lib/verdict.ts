@@ -3,13 +3,16 @@ import type { Listing, Tier, Town } from "./types";
 /** Asking price against similar homes: −0.12 = 12% less. */
 export const gap = (l: Listing) => l.ppsqm / l.expected_ppsqm - 1;
 
-/** Everything that reads "35% less" once rounded, so the figure and the group agree. */
-export const TOO_CHEAP = -0.345;
+/** The gap as shown, in whole %. Halves go away from zero, or −24.5 reads 25 and counts as 24. */
+export const gapPct = (l: Listing) => Math.sign(gap(l)) * Math.round(Math.abs(gap(l) * 100));
+
+/** Everything that reads "35% less", so the figure and the group agree. */
+export const TOO_CHEAP = -35;
 /**
  * So far below similar homes that the advert is probably leaving something out. About
  * one sale in twenty; kept apart from the ranking instead of leading it (ADR-0020).
  */
-export const tooCheap = (l: Listing) => !l.encumbrance && gap(l) < TOO_CHEAP;
+export const tooCheap = (l: Listing) => !l.encumbrance && gapPct(l) <= TOO_CHEAP;
 
 /** Compared with a whole city or comarca: a cheap area then looks like a bargain. */
 export const isWide = (l: Listing) => l.level === "city" || l.level === "comarca";
@@ -22,7 +25,7 @@ export const BANDS = { some: 8, much: 25 };
  * "32% less" never get different labels. A wide comparison never earns "very".
  */
 export function tierOf(l: Listing): Tier {
-  const pct = Math.round(gap(l) * 100);
+  const pct = gapPct(l);
   const much = Math.abs(pct) >= BANDS.much && !isWide(l);
   if (Math.abs(pct) < BANDS.some) return "fair";
   if (pct < 0) return much ? "great_deal" : "good_deal";

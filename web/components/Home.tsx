@@ -6,7 +6,7 @@ import { areaName, placeName, type Format } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
 import { toggleSaved, useSaved } from "@/lib/saved";
 import type { Listing } from "@/lib/types";
-import { gap, isWide, tierOf, tooCheap } from "@/lib/verdict";
+import { gap, gapPct, isWide, tierOf, tooCheap } from "@/lib/verdict";
 import { Icon } from "./Icon";
 import { useLang } from "./Shell";
 
@@ -34,9 +34,9 @@ export function facts(l: Listing, t: Dict, f: Format): string[] {
 }
 
 export function gapText(l: Listing, t: Dict, f: Format): string {
-  const g = gap(l);
+  const g = gapPct(l);
   const than = isWide(l) ? t.than.wide(scopeName(l, t)) : l.adjusted ? t.than.similar : t.than.area;
-  return Math.round(g * 100) === 0 ? t.gapSame(than) : t.gapLine(f.pct(g), g < 0, than);
+  return g === 0 ? t.gapSame(than) : t.gapLine(f.pct(g / 100), g < 0, than);
 }
 
 /** The verdict in words. Far too cheap is a question to ask, not a very good price. */

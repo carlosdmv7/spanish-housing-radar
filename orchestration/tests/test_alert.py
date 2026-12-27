@@ -65,6 +65,11 @@ def test_a_home_too_cheap_to_believe_says_so():
     assert "pregunta por qué" not in alert.message([home()], search, SITE)
 
 
+def test_the_percentage_is_rounded_as_the_web_app_rounds_it():
+    assert alert.gap_pct(home(ppsqm=755.0, expected_ppsqm=1000.0)) == -25
+    assert alert.gap_pct(home(ppsqm=1125.0, expected_ppsqm=1000.0)) == 13
+
+
 def test_long_weeks_are_cut_and_quiet_weeks_say_so():
     search = alert.Search.from_link(SITE.replace("/es/", "/en/"))
     many = alert.message([home()] * 14, search, SITE)

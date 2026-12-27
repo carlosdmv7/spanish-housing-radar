@@ -198,6 +198,7 @@ test("the rent tenants already pay is offered next to the one adverts ask", asyn
   await expect(panel).toContainText("At €590 a month, what tenants already pay, renting would always be better.");
   await panel.getByRole("button", { name: "Use €590" }).click();
   await expect(panel.locator(".big")).toHaveText("Renting works out better, however long you stay.");
+  await expect(panel).not.toContainText("Suggested from the adverts");
 });
 
 test("a home warns when its town floods, and says when the comparison is wide", async ({ page }) => {
@@ -220,7 +221,7 @@ test("the costs of any home can be worked out from its price", async ({ page }) 
   await expect(page).toHaveURL(/price=200000/);
   await expect(page.locator(".costs")).toContainText("€60,200");
   await expect(page.locator(".costs")).toContainText("in interest");
-  await expect(page.locator(".rent-or-buy")).toContainText("Type a rent to compare");
+  await expect(page.locator(".rent-or-buy .notice")).toHaveText("Type a rent to compare.");
   await expect(page.locator(".rent-or-buy").getByRole("slider")).toHaveCount(0);
 });
 

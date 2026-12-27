@@ -47,7 +47,7 @@ export function Costs({ price, plan, change, upkeep, setUpkeep, similar, rental 
         {rental && <div><dt>{t.flat.rentInstead(rental.homes, rental.where)}</dt>
           <dd>{f.eur(Math.round(rental.monthly / 10) * 10)}<small>{t.perMonth}</small></dd></div>}
       </dl>
-      {c.loan > 0 && <p className="fine">{t.flat.interest(f.eur(Math.round(c.interest / 1000) * 1000), f.num(plan.years))} {t.flat.stress(
+      {c.loan > 0 && <p className="fine">{t.flat.interest(f.eur(c.interest < 10_000 ? Math.round(c.interest / 100) * 100 : Math.round(c.interest / 1000) * 1000), f.num(plan.years))} {t.flat.stress(
         `${f.one(plan.rate + 1)}${percent}`, eur(monthlyPayment(c.loan, plan.rate + 1, plan.years)))}</p>}
       <details>
         <summary>{t.flat.change}</summary>

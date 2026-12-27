@@ -68,7 +68,7 @@ function Body({ l, data }: { l: Listing; data: SiteData }) {
   const rental = useMemo(() => rentEstimate(l, data.listings), [l, data]);
   const rough = useMemo(() => (rental ? undefined : rentFromPrice(l, data.listings)), [rental, l, data]);
   // València is large: its districts have their own figure.
-  const official = useMemo(() => officialRent(l, data.districts.find((x) => l.town === CITY && x.district === l.district) ?? town), [l, data, town]);
+  const official = useMemo(() => officialRent(l, data.districts.find((x) => l.town === CITY && x.district === l.district)) ?? officialRent(l, town), [l, data, town]);
   const stale = daysBetween(l.last_seen, data.meta.last_seen) > RECENT_DAYS;
 
   return (

@@ -84,7 +84,7 @@ export function togglePlace(chosen: string[], area: string): string[] {
   if (chosen.includes(area)) return chosen.filter((a) => a !== area);
   const inCity = (a: string) => a === CITY || a.startsWith(`${CITY}/`);
   const rest = chosen.filter((a) => area === TOWNS ? inCity(a)
-    : inCity(area) ? !(a === CITY && area !== CITY) : a !== TOWNS);
+    : area === CITY ? !inCity(a) : inCity(area) ? a !== CITY : a !== TOWNS);
   return [...rest, area];
 }
 
