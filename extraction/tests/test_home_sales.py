@@ -35,14 +35,36 @@ def test_only_the_valencia_province_counts():
     assert [r.is_provisional for r in got] == [False] * 4 + [True]
 
 
-def test_names_match_and_a_missing_town_is_reported(caplog):
+def test_an_empty_cell_is_missing_and_a_zero_is_not():
     rows = sheet(["", "Valencia/València", *HEADING],
-                 ["", "Pobla de Farnals (la)", "", 5.0, "", 0.0, 7.0, 8.0])
-    got = parse_home_sales(rows, TOWNS)
-    # An empty cell is missing; a zero is a quarter in which nothing was sold.
+                 ["", "Pobla de Farnals (la)", "", "", 5.0, 0.0, 7.0, 8.0])
+    got = parse_home_sales(rows, {"46199": "la pobla de farnals"})
     assert [(r.ine_code, r.homes_sold) for r in got] == [
         ("46199", 5), ("46199", 0), ("46199", 7), ("46199", 8)]
-    assert "emperador, paterna" in caplog.text
+
+
+FARNALS = ["", "Pobla de Farnals (la)", "", 1.0, 5.0, 0.0, 7.0, 8.0]
+PATERNA = ["", "Paterna", "", 251.0, 242.0, 204.0, 217.0, 184.0]
+EMPERADOR = ["", "Emperador", "", 0.0, 1.0, 0.0, 2.0, 0.0]
+
+
+# The table is replaced whole, so anything short of complete keeps the last load.
+@pytest.mark.parametrize(("rows", "named"), [
+    ([EMPERADOR, PATERNA], "la pobla de farnals"),
+    ([EMPERADOR, FARNALS, [*PATERNA[:-1], ""]], "paterna"),
+    ([EMPERADOR, FARNALS, PATERNA, PATERNA], "paterna"),
+    # A town with no figures at all reads as a heading and ends the province.
+    ([EMPERADOR, ["", "Ador", *HEADING], FARNALS, PATERNA], "la pobla de farnals, paterna"),
+])
+def test_an_incomplete_sheet_is_refused(rows, named):
+    with pytest.raises(ValueError, match=f"for: {named}$"):
+        parse_home_sales(sheet(["", "Valencia/València", *HEADING], *rows), TOWNS)
+
+
+def test_fewer_than_four_quarters_are_refused():
+    rows = [r[:6] for r in sheet(["", "Valencia/València", *HEADING], EMPERADOR)]
+    with pytest.raises(ValueError, match="only 3 quarters"):
+        parse_home_sales(rows, {"46117": "emperador"})
 
 
 @pytest.mark.parametrize(("theirs", "ours"), [

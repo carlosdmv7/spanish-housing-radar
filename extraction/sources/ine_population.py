@@ -28,7 +28,11 @@ COLUMNS = {"Municipios", "Sexo", "Periodo", "Total"}
 
 
 def parse_population(text: str, codes: set[str]) -> list[PopulationRecord]:
-    """The covered towns' totals for both sexes. A year with no figure is skipped."""
+    """
+    The covered towns' totals for both sexes. A year with no figure, or a zero, is
+    skipped. The load replaces the whole table, so a file without the latest year
+    for every town (a cut-off download) raises and the last load stays.
+    """
     reader = csv.DictReader(io.StringIO(text), delimiter=";")
     if not set(reader.fieldnames or []) >= COLUMNS:
         raise ValueError(f"Unrecognised population columns: {reader.fieldnames}")
@@ -36,9 +40,12 @@ def parse_population(text: str, codes: set[str]) -> list[PopulationRecord]:
     for r in reader:
         code, _, name = r["Municipios"].partition(" ")
         figure = r["Total"].replace(".", "").strip()
-        if code in codes and r["Sexo"] == "Total" and figure.isdigit():
+        if code in codes and r["Sexo"] == "Total" and figure.isdigit() and int(figure):
             out.append(PopulationRecord(ine_code=code, municipality=name.strip(),
                                         year=int(r["Periodo"]), population=int(figure)))
+    latest = max((r.year for r in out), default=0)
+    if missing := sorted(codes - {r.ine_code for r in out if r.year == latest}):
+        raise ValueError(f"Population: no {latest or 'recent'} figure for: {', '.join(missing)}")
     return out
 
 

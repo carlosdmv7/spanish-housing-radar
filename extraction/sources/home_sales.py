@@ -11,14 +11,17 @@ rows. Three things to know about it:
 * The province is a heading row above its towns, and town names repeat between
   provinces, so only the rows under Valencia are read.
 * It has no INE codes, and its names are not ours ("Alboraya", "Eliana (l')",
-  "Rafelbuñol/Rafelbunyol"), so names are matched here. A covered town that
-  matches nothing is logged, and dbt's assert_town_profile_joins then fails.
+  "Rafelbuñol/Rafelbunyol"), so names are matched here.
 * The last quarter is provisional, marked "(*)", and gets revised.
+
+The load replaces the whole table, so a sheet without a full last year for every
+covered town raises: old complete figures beat new partial ones.
 
 Reference: Boletín Estadístico, table 34010210 (Ministerio de Vivienda).
 """
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date
 import logging
 import re
@@ -78,7 +81,7 @@ def parse_home_sales(rows: list[list[object]], towns: dict[str, str]) -> list[Ho
     header, periods = _periods(rows)
     code_by_key = {key: code for code, name in towns.items() for key in name_keys(name)}
     out: list[HomeSalesRecord] = []
-    matched: set[str] = set()
+    seen: Counter[tuple[str, date]] = Counter()
     inside = False
     for r in rows[header + 1:]:
         name = str(r[1]).strip()
@@ -91,12 +94,16 @@ def parse_home_sales(rows: list[list[object]], towns: dict[str, str]) -> list[Ho
         code = next((code_by_key[k] for k in name_keys(name) if k in code_by_key), None)
         if not inside or code is None:
             continue
-        matched.add(code)
+        seen.update((code, periods[c][0]) for c in numbers)
         out += [HomeSalesRecord(ine_code=code, municipality=name, period_date=periods[c][0],
                                 homes_sold=int(n), is_provisional=periods[c][1])
                 for c, n in numbers.items()]
-    if missing := sorted(name for code, name in towns.items() if code not in matched):
-        logger.error("[home sales] no row for: %s", ", ".join(missing))
+    last_year = sorted(d for d, _ in periods.values())[-4:]
+    if len(last_year) < 4:
+        raise ValueError(f"Home sales: only {len(last_year)} quarters in the sheet")
+    if bad := sorted(name for code, name in towns.items()
+                     if any(seen[code, d] != 1 for d in last_year)):
+        raise ValueError(f"Home sales: last four quarters not found once each for: {', '.join(bad)}")
     return out
 
 
