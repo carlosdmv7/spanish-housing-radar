@@ -33,29 +33,21 @@ jobs:
       - name: Ruff lint
         run: uv run ruff check .
 
-      # The [theme] tables of .streamlit/config.toml are generated from the
-      # shared brand package. Fails when someone hand-edits them or the pinned
-      # brand moves without a re-sync.
-      - name: Brand theme in sync
-        run: uv run brand sync streamlit --check
-
-      # One invocation over the whole repo. This used to be two, because app/,
+      # One invocation over the whole repo. This used to be two, because
       # extraction/ and orchestration/ each hold a package named `tests` and
-      # pytest's default import mode makes all three claim the same top-level
+      # pytest's default import mode makes both claim the same top-level
       # module name. pyproject now sets --import-mode=importlib, which imports
       # each module by path, so the split is gone and this is character-for-
       # character the command CONTRIBUTING tells a contributor to run locally.
       - name: Pytest
         run: uv run pytest -v
         env:
-          # The real secret when it is available, so test_pages_render.py actually
-          # renders the six pages against the live warehouse — that check is the
-          # only thing standing between a broken view and production, and it is
-          # worthless against a fake token. Falls back to the placeholder on fork
-          # PRs, where secrets are withheld; the page tests skip themselves there
-          # rather than failing on a credential they were never given, while
-          # extraction/config.py still gets the non-empty value it demands at
-          # import time.
+          # The real secret when it is available, so test_export_site_data.py
+          # builds the site's files from the live warehouse: the check that a
+          # renamed column cannot reach the site. Falls back to the placeholder
+          # on fork PRs, where secrets are withheld; that test skips itself there,
+          # while extraction/config.py still gets the non-empty value it demands
+          # at import time.
           MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN || 'unused-in-ci' }}
 
   web:
@@ -160,7 +152,7 @@ jobs:
         run: uv run dbt deps --project-dir transform
 
       # CI writes to ci_bronze / ci_silver / ci_gold, never main_* — a broken
-      # PR can never overwrite the tables the live Streamlit app reads from.
+      # PR can never overwrite the tables the site is built from.
       - name: Write CI profile
         run: |
           mkdir -p "$RUNNER_TEMP/dbt"

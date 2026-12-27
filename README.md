@@ -28,8 +28,6 @@ neighbourhood** — so the question stops being "can I afford this?" and becomes
 <p align="center">
   <a href="https://carlosdmv7.github.io/spanish-housing-radar/app/"><b>▶ Try it live</b></a>
   &nbsp;·&nbsp;
-  <a href="https://spanish-housing-radar-carlosdmv7.streamlit.app/">Analyst version</a>
-  &nbsp;·&nbsp;
   <a href="https://carlosdmv7.github.io/spanish-housing-radar/">Data lineage &amp; tests</a>
 </p>
 
@@ -43,7 +41,7 @@ neighbourhood** — so the question stops being "can I afford this?" and becomes
 
 <p align="center"><sub>Those three numbers are read live from
 <a href="docs/status.json"><code>docs/status.json</code></a>, which the pipeline rewrites on every
-run — the same file the app itself reads. They cannot go stale without this README saying so.</sub></p>
+run. They cannot go stale without this README saying so.</sub></p>
 
 ![Homes for sale with a verdict on each price, beside a map of areas](docs/img/web_homes.png)
 
@@ -57,36 +55,14 @@ English, needs no account, and every search is a link you can share.
 | Page | Question | What you get |
 |---|---|---|
 | **Homes** | What is well priced for what it is? | A list and a map that filter together. Each home says how far it is from *similar* homes, in words; the ones too cheap to believe are set apart. Your savings and income give a maximum price, without leaving your browser. |
-| **A home** | Where does that verdict come from? | The area's price, then what size, condition, lift and garage add or take away; similar homes; monthly payment, running costs, tax and savings needed. |
-| **Areas** | Where should I look? | València and 39 towns compared on price, income, direct train and flood risk. |
+| **A home** | Where does that verdict come from? | The area's price, then what size, condition, lift and garage add or take away; similar homes; monthly payment, running costs, tax and savings needed; whether the bank's discounts are worth it; and from which year buying beats renting. |
+| **Areas** | Where should I look? | València and 39 towns compared on price, income, direct train and flood risk, with the official price index since 2021. |
 | **Saved** | What did I think of that one? | Your shortlist with status, notes and price changes, kept only in your browser. |
 
 ![A home: the verdict, how it was worked out, and what buying it would cost](docs/img/web_home.png)
 ![Areas: towns compared by flood risk](docs/img/web_areas.png)
 
-**[The analyst version](https://spanish-housing-radar-carlosdmv7.streamlit.app/)** (Streamlit) keeps
-the distributions, the official price index and the buy-or-rent model:
-
-| Page | Question | What you get |
-|---|---|---|
-| **Overview** | What's on the market right now? | The headline numbers, a map of what a m² costs barrio by barrio, and today's best deals. |
-| **Deals** | Which flats are cheap for their area? | Every listing scored 0–100, its verdict in colour, ranked and on a map. Pick one to see the arithmetic behind its score. |
-| **Neighbourhoods** | What does a m² cost, barrio by barrio? | Each barrio's median and the spread around it, next to the official INE index of what homes actually sold for. |
-| **Value check** | Is the area itself overpriced? | Price against what flats there rent for, and against what the people who live there earn. |
-| **Budget** | What will buying really cost me? | The cash to sign, the monthly payment, the most you could buy, and the year buying starts to beat renting. |
-| **How it works** | Where do the numbers come from? | The pipeline and the score as diagrams, every source, and what the data cannot tell you. |
-
-<details>
-<summary>📸 Analyst version screenshots</summary>
-
-![Deals](docs/img/opportunities.png)
-![Overview](docs/img/home.png)
-![Neighbourhoods — each barrio's median and spread, beside the official INE trend](docs/img/market.png)
-![Value check — price against rents and against local income](docs/img/affordability.png)
-![Budget — cash to sign, monthly payment, and when buying beats renting](docs/img/mortgage.png)
-![How it works — the pipeline and the score, drawn](docs/img/how_it_works.png)
-
-</details>
+![Buy or rent: from which year buying wins, and what each path leaves you with](docs/img/web_buy_or_rent.png)
 
 ---
 
@@ -96,7 +72,7 @@ Most of the engineering here went into *not* overclaiming, because a housing too
 confident is easy and a housing tool you can trust is not.
 
 - **These are asking prices, not sale prices.** What a seller wants is not what a flat is worth.
-  The official INE transaction index sits on the Neighbourhoods page as the counterweight,
+  The official INE transaction index sits on the Areas page as the counterweight,
   labelled with the quarter it describes, so an old figure can never read as today's.
 - **A score is only as good as what it was compared against.** A flat measured against 9 neighbours
   and a flat measured against the whole city are not the same claim, so **every** score on every
@@ -123,7 +99,6 @@ a clean clone in three commands.
   <img alt="uv"         src="https://img.shields.io/badge/deps-uv-DE5FE9?logo=uv&logoColor=white">
   <img alt="dbt"        src="https://img.shields.io/badge/dbt-1.9-FF694B?logo=dbt&logoColor=white">
   <img alt="DuckDB"     src="https://img.shields.io/badge/MotherDuck-DuckDB-FFF000?logo=duckdb&logoColor=black">
-  <img alt="Streamlit"  src="https://img.shields.io/badge/Streamlit-1.60-FF4B4B?logo=streamlit&logoColor=white">
   <img alt="Next.js"    src="https://img.shields.io/badge/Next.js-static-000000?logo=nextdotjs&logoColor=white">
   <img alt="Prefect"    src="https://img.shields.io/badge/Prefect-orchestration-024DFD?logo=prefect&logoColor=white">
   <img alt="Docker"     src="https://img.shields.io/badge/Docker-pipeline-2496ED?logo=docker&logoColor=white">
@@ -155,14 +130,13 @@ flowchart LR
     end
 
     WEB["Web app<br/>Next.js, static"]
-    APP["Streamlit<br/>analyst version"]
 
     I --> SC --> PY
     N --> NE
     O --> SEED --> SILVER
     PY -->|"INSERT OR REPLACE<br/>(idempotent upsert)"| RAW
     NE -->|"idempotent upsert"| RAW
-    RAW --> BRONZE --> SILVER --> GOLD --> APP
+    RAW --> BRONZE --> SILVER --> GOLD
     GOLD -->|"JSON export in CI"| WEB
 
     ORCH["⏱️ Prefect<br/>scheduled + retries"]
@@ -183,7 +157,6 @@ flowchart LR
 | **Orchestration** | Prefect Cloud | `extract → dbt build` flow with task-level retries, deployed as `spanish-housing-radar-daily/refresh`: Prefect owns the weekly schedule, parameters and run history. The free tier has no hybrid work pools, so an hourly GitHub Actions job serves the deployment for one pass ([`gha_runner.py`](orchestration/gha_runner.py)) |
 | **CI/CD** | GitHub Actions | Ruff + pytest + `dbt build` against an isolated `ci_*` schema on every PR (`.github/workflows/ci.yml`) |
 | **Web app** | Next.js · TypeScript · MapLibre | Static site rebuilt with fresh data after every pipeline run; no server, no database (`web/`, [ADR-0018](docs/adr/0018-static-web-app.md)) |
-| **Analyst app** | Streamlit · Altair · pydeck | 6-page interactive analytical app; charts inherit one brand theme, no CSS injection |
 
 ---
 
@@ -229,7 +202,7 @@ flowchart TD
 ```
 
 The last box is the point. A score measured against 9 flats in the same barrio and a score
-measured against the whole city are not the same claim, so the app never shows one without the
+measured against the whole city are not the same claim, so the site never shows one without the
 other. That rule comes from [ADR-0004](docs/adr/0004-hierarchical-benchmark-grain.md) and it is the
 reason `benchmark_level` is a column in the gold contract rather than an implementation detail.
 
@@ -274,18 +247,6 @@ A warn-level test fires if more than 3% of a city's listings trip the check, whi
 Every model carries a **grain declaration**, column descriptions, and tests
 (`unique`, `not_null`, `accepted_values`, `dbt_utils.accepted_range`) so the warehouse fails
 loudly when an assumption breaks. See [`transform/models/`](transform/models/).
-
----
-
-## The analyst app
-
-Six pages, listed at the top of this README, all laid out the same way: a question as the title,
-four numbers, one or two charts, and the detail in an expander rather than in paragraphs.
-
-Overview and How it works carry a **freshness strip** — last ingest, row counts and the share of
-scores computed at barrio grain, queried live, plus dbt test results from the same
-`docs/status.json` as the badges above. Colour comes only from native theme keys and a registered Altair theme; there is no CSS
-injection anywhere, so a Streamlit upgrade can't silently break the look.
 
 ---
 
@@ -356,9 +317,10 @@ and the alternatives I rejected and why.
 | [0015](docs/adr/0015-what-may-be-called-a-current-deal.md) | Shops, plots and whole buildings are set aside; "current" means **seen recently** (30 days then, 14 since ADR-0020) | A shop whose text never says so is still missed |
 | [0016](docs/adr/0016-attribute-adjusted-benchmark.md) | A second, **like-for-like score**: size, condition, lift and garage effects fitted offline, kept only if they help out of sample, applied from a reviewed seed | Two scores to explain; it accounts for a quarter of what the area does not |
 | [0017](docs/adr/0017-town-context-from-open-data.md) | **Town profiles** from open data: direct trains, flood zones, income, appraisals. Fotocasa declined on its terms | Town averages, trains only, and a flood plan older than October 2024 |
-| [0018](docs/adr/0018-static-web-app.md) | A **static web app** fed by a JSON export, next to Streamlit | Some logic exists in two languages, tied by shared test cases; the shortlist stays on one device |
+| [0018](docs/adr/0018-static-web-app.md) | A **static web app** fed by a JSON export | The shortlist stays on one device |
 | [0019](docs/adr/0019-weekly-alert-from-a-search-link.md) | A **weekly Telegram alert** whose search is a web app link kept as a secret | One buyer, not a subscription service; the filters exist in two languages |
 | [0020](docs/adr/0020-fresh-adverts-suspicious-prices-and-a-budget.md) | "Current" is now **14 days**, homes 35% under similar ones leave the ranking, and a **budget** computed in the browser | An honest big bargain takes one more click; running costs are rough averages |
+| [0021](docs/adr/0021-one-app.md) | **One app**: the Streamlit version is retired once the web app covers what buyers used | No page to explore distributions; dbt docs and SQL are the way in |
 
 ---
 
@@ -377,7 +339,6 @@ make ingest-ine                         # free: official INE house-price index �
 make ingest-ine-income                  # free: official INE district household income (annual)
 make transform                          # dbt run: bronze → silver → gold
 make dbt-test                           # data-quality tests
-make app                                # Streamlit on :8501
 make web                                # web app on :3000, with data exported from gold
 
 make pipeline-prefect                   # same extract → dbt build, run as a Prefect flow
@@ -422,20 +383,20 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
 - [x] **Hierarchical opportunity score** (district → city parent, barrio weighted in by
       empirical Bayes) so the score is meaningful even where a barrio is sparse
 - [x] **Offline geocoding** of Valencia barrios (seed of canonical names + centroids) → the map works
-- [x] **Barrio map** of València on the Overview, from the city's official outlines
-      (`scripts/fetch_barrio_shapes.py`, committed so the app never depends on the Geoportal)
+- [x] **Barrio map** of València, from the city's official outlines
+      (`scripts/fetch_barrio_shapes.py`, committed so the site never depends on the Geoportal)
 - [x] `int_listings_unioned` as the multi-source spine with cross-source dedup wired in
 - [x] **Dockerised** pipeline (`make docker-build && make docker-run`) — image build verified in CI
 - [x] **`dbt docs` on GitHub Pages** — lineage graph, column docs and tests, auto-published on merge
-- [x] **dbt contract** enforced on `rpt_opportunities` (the app's de-facto API) + **exposure** for the Streamlit dashboard
+- [x] **dbt contract** enforced on `rpt_opportunities` (the app's de-facto API) + **exposure** for the site
 - [x] Barrio centroids for **Valencia, Madrid, Barcelona, Sevilla, Málaga** (~170 canonical barrios + aliases)
 - [x] **Behavioural deal signals** — `int_listing_lifecycle` derives days-on-market,
-      price-cut count and cumulative price change from the snapshot history, surfaced as a
-      "motivated seller" filter/badge (a stronger negotiability signal than €/m² alone)
+      price-cut count and cumulative price change from the snapshot history, kept in
+      gold (a stronger negotiability signal than €/m² alone)
 - [x] **Official market context** — free INE house-price-index (IPV) feed (`raw.ine_hpi` →
       `int_market_context` → `rpt_market_context` · `rpt_market_trend`), grounding scraped asking
-      prices against transaction-based reality and keeping the app fresh with zero scraping credits
-- [x] **Data-trust surface** — freshness strip on Overview and How it works, per-listing score
+      prices against transaction-based reality and keeping the site fresh with zero scraping credits
+- [x] **Data-trust surface** — the date the data was read, per-listing score
       provenance (benchmark grain + comparable count shown wherever a score is), a How it works
       page, and `dbt source freshness` gating CI per source table
 - [x] **Card attributes** — floor, lift, exterior, garage and the portal's price drop, kept as the
@@ -445,11 +406,13 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
 - [x] **Encumbered listings** — occupied / bare-ownership / auction flagged and kept out of the
       benchmark (ADR-0014)
 - [x] **Scrape coverage and credits per target** in `docs/status.json`; a credit guard that checks
-      *before* buying a page; a keep-alive that actually wakes the app
+      *before* buying a page
 - [x] **Attribute-adjusted score** — size, condition, lift and garage (ADR-0016)
 - [x] **Town profiles** — trains, flood zones, income and appraisals (ADR-0017)
 - [x] **Web app for buyers** — static, phone-first, Spanish and English (ADR-0018)
 - [x] **Weekly alert** on Telegram for new homes that match a search (ADR-0019)
+- [x] **One app** — buy or rent, bank discounts and the price trend moved to the web app, and the
+      first version in Streamlit retired (ADR-0021)
 - [x] **What can I afford** — a maximum price from savings and income; two-week-old adverts and
       suspicious prices out of the ranking (ADR-0020)
 

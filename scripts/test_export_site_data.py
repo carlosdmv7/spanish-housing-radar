@@ -1,8 +1,13 @@
 """What the public site may carry: derived facts, never the advertiser's words."""
 from datetime import date
+import os
 from pathlib import Path
 import re
 import sys
+
+from dotenv import load_dotenv
+import duckdb
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -37,3 +42,22 @@ def test_record_is_compact_and_keeps_meaningful_zeroes():
 def test_barrio_without_an_outline_falls_back_to_the_town():
     assert site.area_id("valència", "somewhere new", {"russafa"}) == "valència"
     assert site.area_id("paterna", "russafa", {"russafa"}) == "paterna"
+
+
+load_dotenv(site.ROOT / ".env")
+TOKEN = os.environ.get("MOTHERDUCK_TOKEN", "")
+
+
+@pytest.mark.skipif(len(TOKEN) < 40, reason="needs a real MotherDuck token")
+def test_the_live_warehouse_still_builds_every_file():
+    """Read-only. The site's types take these fields for granted."""
+    with duckdb.connect(f"md:spanish_housing_radar?motherduck_token={TOKEN}") as con:
+        out = site.build(con)
+    needed = {"id", "area", "url", "town", "op", "type", "price", "sqm", "ppsqm", "area_ppsqm",
+              "expected_ppsqm", "level", "comps", "score", "tier", "last_seen"}
+    assert all(needed <= home.keys() for home in out["listings"])
+    assert {home["op"] for home in out["listings"]} == {"sale", "rent"}
+    assert len(out["areas"]["towns"]) > 20 and len(out["areas"]["districts"]) > 10
+    trend = out["areas"]["trend"]
+    assert len(trend) > 8 and trend == sorted(trend, key=lambda p: p["period"])
+    assert out["meta"]["market"] and out["meta"]["effects"]

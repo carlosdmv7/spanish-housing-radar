@@ -6,7 +6,6 @@ const REPO = "https://github.com/carlosdmv7/spanish-housing-radar";
 const LINKS = {
   code: REPO, adr: `${REPO}/tree/main/docs/adr`,
   lineage: "https://carlosdmv7.github.io/spanish-housing-radar/",
-  streamlit: "https://spanish-housing-radar-carlosdmv7.streamlit.app",
 };
 const ORDER = ["ln_size", "needs_work", "renovated", "no_lift", "garage_included"];
 

@@ -1,7 +1,7 @@
 /**
- * What buying in the Comunitat Valenciana costs. A port of
- * app/components/purchase_costs.py and mortgage.py; lib/finance.cases.json holds
- * answers that both the Python and the TypeScript tests must reproduce.
+ * What buying in the Comunitat Valenciana costs. finance.cases.json and
+ * rent.cases.json hold answers worked out by a separate Python version, now retired
+ * (ADR-0021), so the tests do not check this code against itself.
  */
 export const DEFAULT_RATE = 3.0;
 export const MAX_INCOME_SHARE = 0.35;
@@ -12,7 +12,7 @@ const UPPER = { rate: 11, above: 1_000_000 };
 /** First home, under 35, taxable income within €30,000 (€47,000 in a joint return). */
 const YOUNG = { rate: 6, upTo: 180_000, rateAbove: 8 };
 
-/** Midpoints of the bands in purchase_costs.py. */
+/** Midpoints of the ranges published for 2026, in euros: notary 600–1,200, registry 400–650, agency 300–400, appraisal 250–600. */
 export const FEES = { notary: 900, registry: 525, agency: 350, appraisal: 425 };
 const FEES_TOTAL = Object.values(FEES).reduce((a, b) => a + b, 0);
 

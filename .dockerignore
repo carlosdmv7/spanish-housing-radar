@@ -4,8 +4,6 @@
 .git/
 .github/
 .venv/
-.streamlit/
-app/
 **/__pycache__/
 **/.pytest_cache/
 transform/target/

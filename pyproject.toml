@@ -5,38 +5,12 @@ description = "End-to-end analytics-engineering pipeline that finds undervalued 
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-# Spans two minors on purpose. The app is deployed on Streamlit Community
-# Cloud, which picks a Python version per app in its own Advanced settings —
-# that choice lives in their dashboard, not in this repo, and it is not read
-# from `.python-version` or from here. Community Cloud still defaults to 3.12.
-# So pinning the floor at 3.13 would declare this project incompatible with the
-# interpreter the live app may well be running, and the deploy's dependency
-# install would fail with nothing in this repo to explain why.
-#
-# Widening instead of stepping up gets 3.13 everywhere the repo actually
-# controls the interpreter — local dev, Docker, CI — while leaving the deploy
-# free to be on either. Verified on both: 115 tests pass and `dbt build` is
-# PASS=165 on 3.12 and on 3.13 alike.
 requires-python = ">=3.12,<3.14"
 dependencies = [
     # ── Core data stack ──────────────────────────────────────────────────────
     "duckdb==1.5.2",          # MotherDuck requires >= 1.5.2
     "dbt-duckdb==1.10.1",
     "dbt-core==1.9.5",
-    # ── Streamlit app ────────────────────────────────────────────────────────
-    # streamlit >= 1.45 for the native theme keys the brand tokens rely on
-    # (linkColor, borderColor, baseRadius) — see .streamlit/config.toml. Pinned
-    # to 1.60 so no brand styling has to fall back to CSS injection.
-    "streamlit==1.60.0",
-    "pydeck==0.9.1",
-    # Charts are Altair only (declarative theming from the brand tokens);
-    # pydeck stays for the map. Plotly was removed — see docs/adr.
-    "altair==5.5.0",
-    # The shared design system: tokens, the Altair theme, the page chrome, and
-    # the generator of .streamlit/config.toml's [theme]. A PEP 508 direct
-    # reference, not [tool.uv.sources], so a plain pip install (Community
-    # Cloud) resolves the same commit and never a same-named PyPI package.
-    "brand[streamlit] @ git+https://github.com/carlosdmv7/brand@c3973c4a16bbbe57905ccc7d83a6cb94378b3bba",
     "pandas==2.2.3",
     # ── Extraction ───────────────────────────────────────────────────────────
     "requests==2.32.3",
@@ -64,7 +38,7 @@ dev = [
     "pytest-mock==3.14.0",
 ]
 
-# This is an application (a collection of runnable packages: extraction, app,
+# This is an application (a collection of runnable packages: extraction,
 # orchestration, shared), not a distributable library — uv installs only the
 # dependencies, never the project itself.
 [tool.uv]
@@ -77,9 +51,7 @@ package = false
 # The LOWEST version this project supports, not the newest and not the one on
 # this machine. Ruff uses it to decide which syntax it may suggest, so setting
 # it to py313 while requires-python still allows 3.12 would let ruff propose
-# rewrites that crash on the interpreter Streamlit Cloud might be running. It
-# said py311 while the floor was 3.12 — wrong in the harmless direction, but
-# wrong.
+# rewrites that crash there.
 target-version = "py312"
 line-length = 100
 indent-width = 4
@@ -118,7 +90,7 @@ unfixable = []
 "__init__.py" = ["F401"]            # init files often only re-export
 
 [tool.ruff.lint.isort]
-known-first-party = ["extraction", "app", "shared"]
+known-first-party = ["extraction", "shared"]
 combine-as-imports = true
 force-sort-within-sections = true
 
@@ -132,10 +104,10 @@ line-ending = "auto"
 # ══════════════════════════════════════════════════════════════════════════════
 [tool.pytest.ini_options]
 pythonpath = ["."]
-# extraction/, app/ and orchestration/ each hold a package literally named
-# `tests`. Under pytest's default "prepend" import mode all three claim the
-# top-level module name `tests`, so the first one imported wins and the rest
-# die with `ModuleNotFoundError: No module named 'tests.test_...'` — which is
+# extraction/ and orchestration/ each hold a package literally named
+# `tests`. Under pytest's default "prepend" import mode both claim the
+# top-level module name `tests`, so the first one imported wins and the other
+# dies with `ModuleNotFoundError: No module named 'tests.test_...'` — which is
 # why a bare `pytest` at the repo root failed while CI stayed green by running
 # two separate invocations. CONTRIBUTING tells contributors to run the bare
 # command, so the gate they were told to use was the one that did not work.

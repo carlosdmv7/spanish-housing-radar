@@ -9,7 +9,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["transform/**", "web/**", "geo/**", "app/assets/valencia_barrios.geojson",
+    paths: ["transform/**", "web/**", "geo/**",
             "scripts/export_site_data.py", ".github/workflows/site.yml"]
   workflow_dispatch: {}
 

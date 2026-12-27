@@ -5,7 +5,6 @@
 # Use absolute paths so `cd transform && $(DBT)` works correctly
 # $(CURDIR) = project root, evaluated once at parse time. uv sync populates .venv.
 PYTHON    := $(CURDIR)/.venv/bin/python
-STREAMLIT := $(CURDIR)/.venv/bin/streamlit
 DBT       := $(CURDIR)/.venv/bin/dbt
 
 ifneq (,$(wildcard .env))
@@ -113,24 +112,20 @@ transform-test: transform dbt-test ## dbt run + dbt test
 # which is marked full_refresh=false: it holds the only snapshot history (raw
 # upserts in place, ADR-0003). Needed after a change silver cannot pick up
 # incrementally — a new seed row, a new repair rule. Default target is dev,
-# which writes the same main_* tables the live app reads.
+# which writes the same main_* tables the site is built from.
 .PHONY: transform-full-refresh
 transform-full-refresh: ## Rebuild silver + gold from bronze (bronze history is protected)
 	$(DBT_RUN) build --project-dir transform --full-refresh
 
 .PHONY: deploy-prod
-deploy-prod: ## Full dbt BUILD (seed+run+test) to PROD — rebuilds the live app's main_* tables
+deploy-prod: ## Full dbt BUILD (seed+run+test) to PROD — rebuilds the main_* tables the site is built from
 	$(DBT_RUN) build --project-dir transform --target prod
 
 .PHONY: validate-ci
 validate-ci: ## Full dbt BUILD to the isolated ci_* sandbox (safe; DROP SCHEMA ci_* after)
 	$(DBT_RUN) build --project-dir transform --target ci
 
-# ── App ────────────────────────────────────────────────────────────────────────
-.PHONY: app
-app: ## Launch Streamlit on :8501 (or press F5 in VSCode)
-	$(STREAMLIT) run app/main.py --server.port 8501 --server.headless true
-
+# ── Web app ────────────────────────────────────────────────────────────────────
 .PHONY: web
 web: ## Launch the web app on :3000 with data exported from gold
 	uv run python scripts/export_site_data.py
@@ -172,7 +167,7 @@ format: ## Format with ruff (same tool that lints)
 	$(CURDIR)/.venv/bin/ruff format .
 
 # One invocation over the whole repo, same as CI and same as the bare `pytest`
-# CONTRIBUTING tells you to run. It used to be two because three packages named
+# CONTRIBUTING tells you to run. It used to be two because the packages named
 # `tests` collided under pytest's default import mode; pyproject now sets
 # --import-mode=importlib, so the split is no longer needed and the local gate,
 # the documented gate and the merge gate are finally the same command.
