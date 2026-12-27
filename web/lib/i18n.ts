@@ -13,7 +13,7 @@ const en = {
   by: "Built by",
   intro: {
     title: "Is this home fairly priced?",
-    lead: "Every home in València and 39 nearby towns, compared with similar ones.",
+    lead: "Homes for sale and rent in València and 39 nearby towns, each compared with similar ones.",
     how: "How it works", updated: (day: string) => `Updated ${day}.`,
   },
   loading: "Loading homes…",
@@ -319,7 +319,7 @@ const es: Dict = {
   by: "Hecho por",
   intro: {
     title: "¿Tiene un precio justo?",
-    lead: "Cada vivienda de València y 39 pueblos cercanos, comparada con otras similares.",
+    lead: "Viviendas en venta y alquiler en València y 39 pueblos cercanos, cada una comparada con otras similares.",
     how: "Cómo funciona", updated: (day) => `Actualizado el ${day}.`,
   },
   loading: "Cargando viviendas…",
