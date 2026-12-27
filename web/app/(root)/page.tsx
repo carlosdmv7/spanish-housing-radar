@@ -3,12 +3,12 @@ import { ToLanguage } from "@/components/ToLanguage";
 
 export const metadata: Metadata = { title: "Housing Radar València" };
 
-/** A static host cannot read Accept-Language, so the browser picks. */
+/** Opens in English; Spanish is one tap away in the header. */
 export default function Page() {
   return (
     <main>
       <ToLanguage />
-      <p><a href="es/">Español</a> · <a href="en/">English</a></p>
+      <p><a href="en/">English</a> · <a href="es/">Español</a></p>
     </main>
   );
 }
