@@ -7,8 +7,8 @@ Spanish property portals show you a price. They never show you whether it is a *
 answer that means anything is *what are the other flats in Patraix asking per square metre?*
 No portal shows you that, because no portal is in the business of telling you a flat is overpriced.
 
-**Spanish Housing Radar builds that comparison and scores every flat 0–100 against its own
-neighbourhood** — so the question stops being "can I afford this?" and becomes "is this a deal?"
+**Spanish Housing Radar builds that comparison and says, for every flat, how far it is from similar
+ones nearby** — so the question stops being "can I afford this?" and becomes "is this a deal?"
 
 ---
 
@@ -19,10 +19,10 @@ neighbourhood** — so the question stops being "can I afford this?" and becomes
 > **120 m² in Patraix — €225,000.**
 > That is **€1,875/m²**, against a **€2,865/m²** median for the other flats in the same barrio.
 > **34.6% below its own neighbourhood**, measured against 9 comparable listings.
-> **Score: 80 / 100.**
+> **Verdict: a very good price.**
 >
 > On a portal, that flat is "€225,000" — indistinguishable from an overpriced one two streets away.
-> Here it is the highest-scoring flat in the city among those measured against their own barrio,
+> Here it stood out as the best-priced flat in the city among those measured against their own barrio,
 > and you can see the arithmetic that says so.
 
 <p align="center">
@@ -56,11 +56,12 @@ English, needs no account, and every search is a link you can share.
 |---|---|---|
 | **Homes** | What is well priced for what it is? | A list and a map that filter together. Each home says how far it is from *similar* homes, in words; the ones too cheap to believe are set apart. Your savings and income give a maximum price, without leaving your browser. |
 | **A home** | Where does that verdict come from? | The area's price, then what size, condition, lift and garage add or take away; similar homes; monthly payment, running costs, tax and savings needed; whether the bank's discounts are worth it; and from which year buying beats renting. |
-| **Areas** | Where should I look? | València and 39 towns compared on price, income, direct train and flood risk, with the official price index since 2021. |
+| **Areas** | Where should I look? | València and 39 towns compared on price, income, direct train, flood risk, the rents tenants actually pay, population growth and homes sold, with the official price index since 2021. |
+| **Cost calculator** | What would any price cost me? | Payment, savings, tax and fees for a home seen anywhere, not only here. |
 | **Saved** | What did I think of that one? | Your shortlist with status, notes and price changes, kept only in your browser. |
 
 ![A home: the verdict, how it was worked out, and what buying it would cost](docs/img/web_home.png)
-![Areas: towns compared by flood risk](docs/img/web_areas.png)
+![Areas: towns compared by population growth](docs/img/web_areas.png)
 
 ![Buy or rent: from which year buying wins, and what each path leaves you with](docs/img/web_buy_or_rent.png)
 
@@ -74,9 +75,10 @@ confident is easy and a housing tool you can trust is not.
 - **These are asking prices, not sale prices.** What a seller wants is not what a flat is worth.
   The official INE transaction index sits on the Areas page as the counterweight,
   labelled with the quarter it describes, so an old figure can never read as today's.
-- **A score is only as good as what it was compared against.** A flat measured against 9 neighbours
-  and a flat measured against the whole city are not the same claim, so **every** score on every
-  screen shows which one it got and how many comparables backed it.
+- **A verdict is only as good as what it was compared against.** A flat measured against 9 neighbours
+  and a flat measured against the whole city are not the same claim, so a home measured
+  against a whole city or county says "Wide comparison" on its card, and its page says how many
+  homes backed the figure.
 - **Thin data is shown, flagged — never quietly dropped.** Dropping sparse neighbourhoods would make
   the coverage look complete while lying about it.
 - **It tells you a price is unusual for its market. Nothing more.** It reads the size, lift, garage and
@@ -161,6 +163,10 @@ flowchart LR
 ---
 
 ## The Opportunity Score
+
+This is the warehouse's measure, kept for the models and their tests. The web app shows the plain
+percentage instead, because readers understood it and the score could contradict it
+([ADR-0022](docs/adr/0022-labels-that-follow-the-percentage.md)).
 
 **In one sentence:** a flat's price per m² is compared against what comparable flats in the same
 area are asking, and the further below that it sits, the higher it scores. 50 means "exactly
@@ -322,6 +328,7 @@ and the alternatives I rejected and why.
 | [0019](docs/adr/0019-weekly-alert-from-a-search-link.md) | A **weekly Telegram alert** whose search is a web app link kept as a secret | One buyer, not a subscription service; the filters exist in two languages |
 | [0020](docs/adr/0020-fresh-adverts-suspicious-prices-and-a-budget.md) | "Current" is now **14 days**, homes 35% under similar ones leave the ranking, and a **budget** computed in the browser | An honest big bargain takes one more click; running costs are rough averages |
 | [0021](docs/adr/0021-one-app.md) | **One app**: the Streamlit version is retired once the web app covers what buyers used | No page to explore distributions; dbt docs and SQL are the way in |
+| [0022](docs/adr/0022-labels-that-follow-the-percentage.md) | The web app's **label, order and groups follow the percentage** it shows, not the score | Loses the score's correction for how varied an area is; a wide comparison is warned about in words instead |
 | [0023](docs/adr/0023-official-rents-sales-population.md) | **Rents tenants pay, homes sold and residents** per town, from official sources | Rents are contracts in force, about half of what a new tenant is asked |
 
 ---

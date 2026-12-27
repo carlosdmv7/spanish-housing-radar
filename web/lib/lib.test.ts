@@ -3,18 +3,18 @@ import filterCases from "./filters.cases.json";
 import cases from "./finance.cases.json";
 import rentCases from "./rent.cases.json";
 import { budget, buyOrRent, costOfBuying, DEFAULT_PLAN, depositFor, discounted, HORIZON, DEFAULT_DISCOUNTS, worthOf } from "./finance";
-import { DEFAULTS, parse, search, serialise } from "./filters";
+import { DEFAULTS, parse, search, serialise, togglePlace } from "./filters";
 import { formatters, placeName } from "./format";
 import { decode } from "./saved";
 import { quantileColour, RAMP } from "./scale";
 import type { Listing } from "./types";
-import { areaPrices, comparables, gap, rentEstimate, rentFromPrice, steps } from "./verdict";
+import { areaPrices, comparables, gap, gapPct, officialRent, rentEstimate, rentFromPrice, steps, tierOf, tooCheap } from "./verdict";
 
 const home = (over: Partial<Listing> = {}): Listing => ({
   id: "1", area: "valència/russafa", url: "https://example.test/1", town: "valència",
   district: "l'eixample", barrio: "russafa", op: "sale", type: "apartment", price: 270_000, sqm: 90,
   rooms: 3, ppsqm: 3000, area_ppsqm: 3400, expected_ppsqm: 3400, level: "neighbourhood", comps: 20,
-  adjusted: true, score: 60, tier: "good_deal", area_score: 60, last_seen: "2026-12-21", ...over,
+  adjusted: true, last_seen: "2026-12-21", ...over,
 });
 const TODAY = "2026-12-21";
 
@@ -52,6 +52,13 @@ test("owning's other costs push the year back, and nobody ends up below zero", (
   expect(Math.min(...real.years.flatMap((y) => [y.buy, y.rent]))).toBeGreaterThan(0);
   expect(buyOrRent(250_000, DEFAULT_PLAN, { ...o, upkeep: 240, growthPct: -3 }).wins).toBeUndefined();
 });
+test("selling costs come off what the home leaves, every year", () => {
+  const o = { rent: 1100, upkeep: 240, investPct: 7, growthPct: 2 };
+  const free = buyOrRent(250_000, DEFAULT_PLAN, o), sold = buyOrRent(250_000, DEFAULT_PLAN, { ...o, sellPct: 5 });
+  expect(free.years[9]!.buy - sold.years[9]!.buy).toBeCloseTo(250_000 * 1.02 ** 10 * 0.05, 4);
+  expect(sold.years[9]!.rent).toBe(free.years[9]!.rent);
+  expect(sold.wins![0]).toBeGreaterThan(free.wins![0]);
+});
 test("when savings overtake again, the verdict gives both ends", () => {
   const { years, wins } = buyOrRent(350_000, DEFAULT_PLAN, { rent: 1310, upkeep: 240, investPct: 7, growthPct: 2 });
   expect(wins).toEqual([10, 23]);
@@ -63,6 +70,10 @@ test("a paid product is judged on its own, not behind the free ones", () => {
   expect(of("salary")).toBeGreaterThan(20);
   expect(of("home")).toBeLessThan(-10);
   expect(of("life")).toBeLessThan(-10);
+});
+test("a change never reads as plus or minus zero", () => {
+  const f = formatters("en");
+  expect([f.signedOne(-0.04), f.signedOne(0), f.signedOne(-1.2), f.signedOne(8.1)]).toEqual(["0%", "0%", "−1.2%", "+8.1%"]);
 });
 test("money never reads as minus zero", () => {
   expect(formatters("en").eur(-0.4)).toBe("€0");
@@ -106,11 +117,21 @@ describe("filters", () => {
     // The map still counts homes in the areas not chosen.
     expect(search(all, { ...DEFAULTS, areas: ["paterna"] }, TODAY).homes).toHaveLength(3);
   });
+  test("a narrower place replaces the wider one that held it, and back", () => {
+    expect(togglePlace([], "towns")).toEqual(["towns"]);
+    expect(togglePlace(["towns"], "paterna")).toEqual(["paterna"]);
+    expect(togglePlace(["paterna", "valència/russafa"], "towns")).toEqual(["valència/russafa", "towns"]);
+    expect(togglePlace(["valència", "paterna"], "valència/russafa")).toEqual(["paterna", "valència/russafa"]);
+    expect(togglePlace(["valència/russafa", "paterna"], "valència")).toEqual(["paterna", "valència"]);
+    expect(togglePlace(["towns"], "valència")).toEqual(["towns", "valència"]);
+    expect(togglePlace(["paterna"], "paterna")).toEqual([]);
+  });
   test("weak verdicts never lead the list, however good they look", () => {
     const all = [
-      home({ id: "few", score: 99, few_comps: true }), home({ id: "tenant", score: 98, encumbrance: "tenanted" }),
-      home({ id: "studio", score: 97, type: "other", adjusted: undefined }), home({ id: "solid", score: 70 }),
-      home({ id: "odd", score: 100, ppsqm: 1500 }),
+      home({ id: "few", ppsqm: 2400, few_comps: true }), home({ id: "tenant", ppsqm: 2410, encumbrance: "tenanted" }),
+      home({ id: "wide", ppsqm: 2420, level: "city" }),
+      home({ id: "studio", ppsqm: 2430, type: "other", adjusted: undefined }), home({ id: "solid" }),
+      home({ id: "odd", ppsqm: 1500 }),
     ];
     const ids = search(all, DEFAULTS, TODAY).results.map((l) => l.id);
     expect(ids[0]).toBe("solid");
@@ -158,6 +179,31 @@ describe("budget", () => {
 });
 
 describe("verdict", () => {
+  const off = (pct: number, over: Partial<Listing> = {}) => home({ expected_ppsqm: 1000, ppsqm: 1000 + pct * 10, ...over });
+  test.each([
+    [-32, "great_deal"], [-25, "great_deal"], [-24.5, "great_deal"], [-24, "good_deal"], [-8, "good_deal"], [-7.4, "fair"], [0, "fair"],
+    [7, "fair"], [8, "overpriced"], [24, "overpriced"], [25, "very_overpriced"],
+  ])("%d% off similar homes always reads %s", (pct, tier) => expect(tierOf(off(pct))).toBe(tier));
+  test("the sentence, the label and the group read the same figure", () => {
+    const f = formatters("en");
+    for (let ppsqm = 500; ppsqm <= 1500; ppsqm++) {
+      const l = home({ ppsqm, expected_ppsqm: 1000 });
+      const shown = Math.abs(gapPct(l));
+      expect(f.pct(gapPct(l) / 100)).toBe(`${shown}%`);
+      expect(tierOf(l) === "fair").toBe(shown < 8);
+      expect(tooCheap(l)).toBe(ppsqm < 1000 && shown >= 35);
+    }
+  });
+  test("a comparison with a whole city or comarca never earns the strong labels", () => {
+    expect(tierOf(off(-32, { level: "city" }))).toBe("good_deal");
+    expect(tierOf(off(40, { level: "comarca" }))).toBe("overpriced");
+  });
+  test("official rents scale with the home, and need all three figures", () => {
+    const place = { official_rent_year: 2024, official_rent_flat_ppsqm: 6.6, official_rent_flat_ppsqm_p25: 5.2, official_rent_flat_ppsqm_p75: 8.4 };
+    expect(officialRent({ type: "apartment", sqm: 90 }, place)).toEqual({ mid: 590, low: 470, high: 760, year: 2024 });
+    expect(officialRent({ type: "house", sqm: 90 }, place)).toBeUndefined();
+    expect(officialRent({ type: "apartment", sqm: 90 }, { official_rent_year: 2024, official_rent_flat_ppsqm: 6.6 })).toBeUndefined();
+  });
   test("an area's usual price is per kind of home, and rentals stay out", () => {
     const all = [home(), home({ id: "2", type: "house", area_ppsqm: 900 }), home({ id: "3", op: "rent", area_ppsqm: 15 })];
     expect([...areaPrices(all, "sale", "apartment")]).toEqual([["valència/russafa", 3400]]);

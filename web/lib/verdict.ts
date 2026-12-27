@@ -1,15 +1,36 @@
-import type { Listing } from "./types";
+import type { Listing, Tier, Town } from "./types";
 
 /** Asking price against similar homes: −0.12 = 12% less. */
 export const gap = (l: Listing) => l.ppsqm / l.expected_ppsqm - 1;
 
-/** Everything that reads "35% less" once rounded, so the figure and the group agree. */
-export const TOO_CHEAP = -0.345;
+/** The gap as shown, in whole %. Halves go away from zero, or −24.5 reads 25 and counts as 24. */
+export const gapPct = (l: Listing) => Math.sign(gap(l)) * Math.round(Math.abs(gap(l) * 100));
+
+/** Everything that reads "35% less", so the figure and the group agree. */
+export const TOO_CHEAP = -35;
 /**
  * So far below similar homes that the advert is probably leaving something out. About
  * one sale in twenty; kept apart from the ranking instead of leading it (ADR-0020).
  */
-export const tooCheap = (l: Listing) => !l.encumbrance && gap(l) < TOO_CHEAP;
+export const tooCheap = (l: Listing) => !l.encumbrance && gapPct(l) <= TOO_CHEAP;
+
+/** Compared with a whole city or comarca: a cheap area then looks like a bargain. */
+export const isWide = (l: Listing) => l.level === "city" || l.level === "comarca";
+
+/** From these percentages off similar homes on, in either direction (ADR-0022). */
+export const BANDS = { some: 8, much: 25 };
+
+/**
+ * The words for the gap, from the same rounded figure shown beside them: two homes
+ * "32% less" never get different labels. A wide comparison never earns "very".
+ */
+export function tierOf(l: Listing): Tier {
+  const pct = gapPct(l);
+  const much = Math.abs(pct) >= BANDS.much && !isWide(l);
+  if (Math.abs(pct) < BANDS.some) return "fair";
+  if (pct < 0) return much ? "great_deal" : "good_deal";
+  return much ? "very_overpriced" : "overpriced";
+}
 
 export const expectedPrice = (l: Listing) => l.expected_ppsqm * l.sqm;
 
@@ -101,4 +122,14 @@ export function rentFromPrice(l: Listing, all: Listing[], min = 8) {
   if (rents.length < min || prices.length < min) return undefined;
   const yearly = (median(rents)! * 12) / median(prices)!;
   return { monthly: (expectedPrice(l) * yearly) / 12, yearly };
+}
+
+/** What tenants in a town already pay for a home this size: median and middle half. */
+export function officialRent(l: Pick<Listing, "type" | "sqm">, place?: Partial<Town>) {
+  if (!place || l.type === "other") return undefined;
+  const k = l.type === "house" ? "house" : "flat";
+  const monthly = (v?: number) => v && Math.round((v * l.sqm) / 10) * 10;
+  const mid = monthly(place[`official_rent_${k}_ppsqm`]);
+  const low = monthly(place[`official_rent_${k}_ppsqm_p25`]), high = monthly(place[`official_rent_${k}_ppsqm_p75`]);
+  return mid && low && high && place.official_rent_year ? { mid, low, high, year: place.official_rent_year } : undefined;
 }

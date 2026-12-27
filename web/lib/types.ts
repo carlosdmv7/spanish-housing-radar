@@ -38,9 +38,6 @@ export interface Listing {
   condition_effect?: number;
   lift_effect?: number;
   garage_effect?: number;
-  score: number;
-  tier: Tier;
-  area_score: number;
   first_seen?: string;
   last_seen: string;
   previous_price?: number;
@@ -72,6 +69,28 @@ export interface Town {
   appraised_ppsqm?: number;
   appraisal_period?: string;
   asking_over_appraised_pct?: number;
+  house_low_sample_flag?: boolean;
+  house_years_of_household_income?: number;
+  flat_p25_ppsqm?: number;
+  flat_p75_ppsqm?: number;
+  house_p25_ppsqm?: number;
+  house_p75_ppsqm?: number;
+  /** What tenants declare paying (SERPAVI), not what adverts ask (ADR-0023). */
+  official_rent_year?: number;
+  official_rent_flats?: number;
+  official_rent_flat_ppsqm?: number;
+  official_rent_flat_ppsqm_p25?: number;
+  official_rent_flat_ppsqm_p75?: number;
+  official_rent_flat_eur?: number;
+  official_rent_house_ppsqm?: number;
+  official_rent_house_ppsqm_p25?: number;
+  official_rent_house_ppsqm_p75?: number;
+  population?: number;
+  population_year?: number;
+  population_change_5y_pct?: number;
+  homes_sold_12m?: number;
+  homes_sold_period?: string;
+  homes_sold_per_1000?: number;
 }
 
 export interface District {
@@ -83,6 +102,11 @@ export interface District {
   rent_median_ppsqm?: number;
   rent_median_eur?: number;
   rent_pct_of_household_income?: number;
+  official_rent_year?: number;
+  official_rent_flat_ppsqm?: number;
+  official_rent_flat_ppsqm_p25?: number;
+  official_rent_flat_ppsqm_p75?: number;
+  official_rent_flat_eur?: number;
   net_income_per_household?: number;
   income_year?: number;
   low_sample_flag: boolean;
@@ -105,6 +129,8 @@ export interface Meta {
   screened: Record<string, number>;
   market: { latest_period?: string; hpi_yoy_general?: number; hpi_yoy_second_hand?: number };
   effects: Effect[];
+  /** The warehouse's own checks in the last weekly run. */
+  checks?: { passed: number; total: number; run: string };
 }
 
 /** One quarter of the INE's second-hand price index for the region. */

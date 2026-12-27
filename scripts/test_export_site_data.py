@@ -79,7 +79,7 @@ def test_the_live_warehouse_still_builds_every_file():
     with duckdb.connect(f"md:spanish_housing_radar?motherduck_token={TOKEN}") as con:
         out = site.build(con)
     needed = {"id", "area", "url", "town", "op", "type", "price", "sqm", "ppsqm", "area_ppsqm",
-              "expected_ppsqm", "level", "comps", "score", "tier", "last_seen"}
+              "expected_ppsqm", "level", "comps", "last_seen"}
     assert all(needed <= home.keys() for home in out["listings"])
     assert {home["op"] for home in out["listings"]} == {"sale", "rent"}
     assert len(out["areas"]["towns"]) > 20 and len(out["areas"]["districts"]) > 10

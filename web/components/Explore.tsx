@@ -1,7 +1,8 @@
 "use client";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { DEFAULTS, parse, RECENT_DAYS, search, SEEN, serialise, SORTS, type Filters, type Seen, type Sort } from "@/lib/filters";
+import { CITY, DEFAULTS, parse, RECENT_DAYS, search, SEEN, serialise, SORTS, togglePlace, TOWNS, type Filters, type Seen, type Sort } from "@/lib/filters";
 import { list, useQuery } from "@/lib/nav";
 import type { HomeType, SiteData } from "@/lib/types";
 import { quantileColour, RAMP } from "@/lib/scale";
@@ -10,7 +11,7 @@ import type { Paint } from "./AreaMap";
 import { Budget } from "./Budget";
 import { areaName, HomeCard } from "./Home";
 import { Icon } from "./Icon";
-import { PlacePicker } from "./PlacePicker";
+import { PlacePicker, placeLabel } from "./PlacePicker";
 import { Footer, useLang, WithData } from "./Shell";
 
 const AreaMap = dynamic(() => import("./AreaMap"), { ssr: false });
@@ -27,7 +28,7 @@ export function Explore() {
 
 /** The address bar is the only copy of the filters, so no link can disagree with it. */
 function Homes({ data }: { data: SiteData }) {
-  const { t, f } = useLang();
+  const { lang, t, f } = useLang();
   const [query, setQuery] = useQuery();
   const filters = useMemo(() => parse(query), [query]);
   const [view, setView] = useState<"list" | "map">("list");
@@ -74,6 +75,9 @@ function Homes({ data }: { data: SiteData }) {
     return { areas, range: known.length > 1 ? [Math.min(...known), Math.max(...known)] as const : undefined };
   }, [homes, data, filters.op, priced, t, f]);
 
+  const selected = useMemo(() => (filters.areas.includes(TOWNS)
+    ? [...filters.areas, ...data.towns.map((x) => x.municipality).filter((x) => x !== CITY)] : filters.areas), [filters.areas, data]);
+
   // Ordered by value, the ones too cheap to believe come last: show them apart, first.
   const odd = useMemo(() => (filters.sort === "value" ? results.filter(tooCheap) : []), [results, filters.sort]);
   const ranked = results.slice(0, results.length - odd.length);
@@ -81,13 +85,10 @@ function Homes({ data }: { data: SiteData }) {
   useEffect(() => { list.odd = oddOpen; }, [oddOpen]);
 
   const pick = useCallback((area: string) => {
-    const { areas } = parse(location.search);
-    // Picking a barrio while the whole city is on narrows to that barrio.
-    const rest = areas.filter((a) => a !== area && !(area.startsWith("valència/") && a === "valència"));
-    change({ areas: areas.includes(area) ? rest : [...rest, area] });
+    change({ areas: togglePlace(parse(location.search).areas, area) });
   }, [change]);
 
-  const extra = [filters.minSqm, filters.type, filters.lift, filters.ready, filters.seen !== RECENT_DAYS].filter(Boolean).length;
+  const extra = [filters.minSqm, filters.type, filters.lift, filters.ready, filters.exterior, filters.upper, filters.seen !== RECENT_DAYS].filter(Boolean).length;
   const dirty = serialise({ ...filters, sort: "value", op: "sale" }) !== "";
   const select = (label: string, value: string, set: (v: string) => void, options: [string, string][]) => (
     <label className={`field${value ? " set" : ""}`}>
@@ -97,7 +98,7 @@ function Homes({ data }: { data: SiteData }) {
       </select>
     </label>
   );
-  const check = (key: "lift" | "ready", label: string) => (
+  const check = (key: "lift" | "ready" | "exterior" | "upper", label: string) => (
     <label className="check"><input type="checkbox" checked={filters[key]}
       onChange={(e) => change({ [key]: e.target.checked })} /><span>{label}</span></label>
   );
@@ -106,7 +107,10 @@ function Homes({ data }: { data: SiteData }) {
 
   return (
     <div className="explore">
-      <h1 className="sr">{t.tagline}</h1>
+      <header className="intro">
+        <h1>{t.intro.title}</h1>
+        <p>{t.intro.lead} <Link href={`/${lang}/how/`}>{t.intro.how}</Link> <span className="quiet">{t.intro.updated(f.day(data.meta.last_seen))}</span></p>
+      </header>
       <section className="filters" aria-label={t.filters.more}>
         <div className="seg" role="group">
           {(["sale", "rent"] as const).map((op) => (
@@ -141,6 +145,8 @@ function Homes({ data }: { data: SiteData }) {
               </select>
             </label>
             {check("lift", t.filters.lift)}
+            {check("exterior", t.filters.exterior)}
+            {check("upper", t.filters.upper)}
             {check("ready", t.filters.ready)}
           </div>
         )}
@@ -151,9 +157,10 @@ function Homes({ data }: { data: SiteData }) {
         <span className="quiet seen">{t.filters.seenNote[filters.seen]}</span>
         {filters.areas.map((a) => (
           <button key={a} className="chip" onClick={() => change({ areas: filters.areas.filter((x) => x !== a) })}>
-            {areaName(a)} <Icon name="close" />
+            {placeLabel(a, t)} <Icon name="close" />
           </button>
         ))}
+        {filters.areas.length === 0 && homes.some((l) => l.town !== CITY) && <button className="chip plain" onClick={() => pick(TOWNS)}>{t.filters.onlyTowns}</button>}
         {dirty && <button className="link" onClick={() => change({ ...DEFAULTS, op: filters.op, sort: filters.sort, maxPrice: undefined, minRooms: undefined, minSqm: undefined, type: undefined })}>{t.filters.clear}</button>}
         {filters.op === "sale" && <Budget onApply={(maxPrice) => change({ maxPrice })} />}
         <label className="sort"><span>{t.filters.sort}</span>
@@ -182,7 +189,7 @@ function Homes({ data }: { data: SiteData }) {
         </section>
         <section className="map-pane" aria-label={t.map}>
           {(wide || view === "map") && (
-            <AreaMap shapes="homes" paint={paint.areas} selected={filters.areas} onPick={pick} label={t.mapLabel} />
+            <AreaMap shapes="homes" paint={paint.areas} selected={selected} onPick={pick} label={t.mapLabel} />
           )}
           <div className="map-hint">
             <p>{t.mapHint}</p>

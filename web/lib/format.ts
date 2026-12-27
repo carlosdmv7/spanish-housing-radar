@@ -7,6 +7,7 @@ export function formatters(lang: Lang) {
   const num = new Intl.NumberFormat(loc, { maximumFractionDigits: 0, useGrouping: "always" });
   const one = new Intl.NumberFormat(loc, { maximumFractionDigits: 1 });
   const date = new Intl.DateTimeFormat(loc, { day: "numeric", month: "short", timeZone: "UTC" });
+  const day = new Intl.DateTimeFormat(loc, { dateStyle: "long", timeZone: "UTC" });
   const month = new Intl.DateTimeFormat(loc, { month: "long", year: "numeric", timeZone: "UTC" });
   // Spanish puts the sign after the figure; English before it.
   const eur = (n: number) => {
@@ -22,6 +23,10 @@ export function formatters(lang: Lang) {
            : (lang === "es" ? `${num.format(n)} €/m²` : `€${num.format(n)}/m²`),
     signedEur: (n: number) => `${n < 0 ? "−" : "+"}${eur(Math.abs(Math.round(n)))}`,
     pct: (share: number) => `${num.format(Math.abs(share * 100))}%`.replace("%", lang === "es" ? " %" : "%"),
+    /** A share that is small but not nothing must not read as 0%. */
+    share: (v: number) => `${v > 0 && v < 0.01 ? "<" : ""}${num.format(v > 0 && v < 0.01 ? 1 : v * 100)}${lang === "es" ? " %" : "%"}`,
+    signedOne: (n: number) => `${Math.abs(n) < 0.05 ? "" : n < 0 ? "−" : "+"}${one.format(Math.abs(n))}${lang === "es" ? " %" : "%"}`,
+    day: (iso: string) => day.format(new Date(iso)),
     date: (iso: string) => date.format(new Date(iso)),
     month: (iso: string) => month.format(new Date(iso)),
   };

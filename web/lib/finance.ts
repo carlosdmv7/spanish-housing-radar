@@ -23,6 +23,12 @@ const FEES_TOTAL = Object.values(FEES).reduce((a, b) => a + b, 0);
  */
 export const UPKEEP = { flat: 240, house: 190 };
 
+/**
+ * What selling takes off the price, in %: an agency asks 3–5% plus VAT (Idealista's
+ * guide, read 2026-12-27). Taxes on the gain depend on the seller, so they are left out.
+ */
+export const SELLING = 5;
+
 export function transferTaxRate(value: number, young: boolean): number {
   if (value > UPPER.above) return UPPER.rate;
   if (young) return value <= YOUNG.upTo ? YOUNG.rate : YOUNG.rateAbove;
@@ -95,6 +101,7 @@ export function costOfBuying(price: number, plan: Terms) {
   return {
     taxRate, tax, fees: FEES_TOTAL, deposit, loan, monthly,
     cash: deposit + tax + FEES_TOTAL,
+    interest: monthly * plan.years * 12 - loan,
     incomeNeeded: monthly / MAX_INCOME_SHARE,
   };
 }
@@ -147,6 +154,8 @@ export interface Outlook {
   upkeep: number;
   investPct: number;
   growthPct: number;
+  /** Taken off the home's value, as if it were sold that year. */
+  sellPct?: number;
 }
 
 /** First and last year, both included. */
@@ -175,7 +184,7 @@ export function buyOrRent(price: number, plan: Terms, o: Outlook) {
     value *= growth;
     rent *= growth;
     upkeep *= growth;
-    return { buy: value - debt + buyer, rent: renter };
+    return { buy: value * (1 - (o.sellPct ?? 0) / 100) - debt + buyer, rent: renter };
   });
   // The last stretch in which buying is ahead. It can end: savings that grow faster
   // than prices may overtake again after many years.

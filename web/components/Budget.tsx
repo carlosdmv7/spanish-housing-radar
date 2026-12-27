@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRef } from "react";
 import { budget, type BuyingPlan } from "@/lib/finance";
 import { usePlan } from "@/lib/plan";
@@ -37,15 +38,15 @@ export function MoneyFields({ plan, change }: { plan: BuyingPlan; change: Change
 }
 
 /** Savings and income in, a maximum price out. */
-export function Budget({ onApply }: { onApply: (maxPrice: number) => void }) {
-  const { t, f } = useLang();
+export function Budget({ onApply }: { onApply?: (maxPrice: number) => void }) {
+  const { lang, t, f } = useLang();
   const dialog = useRef<HTMLDialogElement>(null);
   const [plan, change] = usePlan();
   const b = budget(plan);
   const price = b ? floorTo1000(b.price) : 0;
   return (
     <>
-      <button className="chip" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>{t.budget.button}</button>
+      <button className="btn afford" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>{t.budget.button}</button>
       <dialog ref={dialog} className="sheet" aria-label={t.budget.title}
         onClick={(e) => { if (e.target === dialog.current) dialog.current.close(); }}>
         <div className="sheet-head">
@@ -64,10 +65,11 @@ export function Budget({ onApply }: { onApply: (maxPrice: number) => void }) {
                   <p>{b.loan === 0 ? t.budget.noIncome : t.budget.limit[b.limit]}</p>
                   <p className="fine">{t.budget.terms(plan.years, f.one(plan.rate))}</p></>}
           </div>
+          <p><Link href={`/${lang}/costs/`}>{t.budget.anyHome}</Link></p>
         </div>
         <div className="sheet-foot">
           <button className="btn" onClick={() => dialog.current?.close()}>{t.budget.close}</button>
-          <button className="btn primary" disabled={price === 0} onClick={() => { onApply(price); dialog.current?.close(); }}>{t.budget.apply}</button>
+          {onApply && <button className="btn primary" disabled={price === 0} onClick={() => { onApply(price); dialog.current?.close(); }}>{t.budget.apply}</button>}
         </div>
       </dialog>
     </>

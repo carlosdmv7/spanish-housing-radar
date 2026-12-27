@@ -39,7 +39,7 @@ button { cursor: pointer; }
 .tabs a { display: flex; align-items: center; gap: 7px; padding: 8px 12px; color: inherit; text-decoration: none; border-radius: var(--radius-sm); font-weight: 500; font-size: .95rem; }
 .tabs a[aria-current] { background: rgb(246 226 179 / .16); }
 .count { background: var(--rust); color: var(--white); border-radius: 99px; font: 500 .72rem/1 var(--font-mono), monospace; padding: 4px 7px; }
-.foot { color: var(--muted); font-size: .85rem; padding: 32px 0 16px; }
+.foot { display: grid; gap: 4px; color: var(--muted); font-size: .85rem; padding: 32px 0 16px; }
 
 /* ── Controls ──────────────────────────────────────────────────────────── */
 .btn {
@@ -74,7 +74,13 @@ button { cursor: pointer; }
 .chip .icon { width: 1em; height: 1em; }
 .warn { color: var(--rust-900); font-size: .85rem; }
 
+.chip.plain { background: none; border-color: var(--border); }
+.link.inline { padding: 0; }
+.stack { display: grid; gap: 12px; align-content: start; min-width: 0; }
+
 /* ── Homes ─────────────────────────────────────────────────────────────── */
+.intro { padding: 14px 16px 12px; background: var(--surface-2); }
+.intro h1 { font-size: 1.45rem; margin-bottom: 4px; }
 .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
 .filters > .seg { grid-column: 1 / -1; }
 .filters > .seg button { flex: 1; }
@@ -188,6 +194,11 @@ dd { margin: 0; }
 .pair dd, .figures div > dd:first-of-type { font: 700 1.35rem/1.25 var(--font-display), sans-serif; letter-spacing: -0.02em; }
 .cols { display: grid; gap: 16px; }
 .cols > * { min-width: 0; }
+.cols > .stack { gap: 16px; }
+.strip .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.strip dd.fine { font: 400 .85rem/1.35 var(--font-body), sans-serif; letter-spacing: 0; max-width: 24ch; }
+.strip .alarm dd:first-of-type { color: var(--rust-900); }
+.price-field { max-width: 300px; }
 table { border-collapse: collapse; width: 100%; }
 th { text-align: left; font-weight: 500; }
 td, thead th + th { text-align: right; }
@@ -277,6 +288,11 @@ td small { display: block; color: var(--muted); font-size: .8rem; }
 .prose h2 { margin-top: 12px; }
 .prose ul { margin: 0; padding-left: 1.2em; }
 .prose li + li { margin-top: 4px; }
+.sources td { text-align: left; white-space: normal; padding-left: 14px; }
+.sources thead th + th { text-align: left; padding-left: 14px; }
+.prose .flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.prose .flow li { margin: 0; display: grid; gap: 2px; background: var(--white); border: 1px solid var(--border); border-left: 4px solid var(--teal-500); border-radius: var(--radius-sm); padding: 10px 14px; }
+.need-budget { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .links { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ── Phone: tabs at the thumb. Desktop: list and map side by side. ─────── */
@@ -291,6 +307,7 @@ td small { display: block; color: var(--muted); font-size: .8rem; }
 }
 /* Map view fills what the filters leave, however many rows they take. */
 @media (max-width: 999px) {
+  .explore:has(.show-map) .intro { display: none; }
   .explore:has(.show-map) { display: flex; flex-direction: column; height: calc(100dvh - var(--bar) - var(--tabs) - env(safe-area-inset-bottom)); }
   .split.show-map { flex: 1; min-height: 340px; }
 }
@@ -299,6 +316,7 @@ td small { display: block; color: var(--muted); font-size: .8rem; }
   .filters > .field, .filters > .field-btn { min-width: 150px; max-width: 260px; }
   .filters > .seg button { flex: none; }
   .filters .extra { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  .strip .pair { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .flat-head { grid-template-columns: 1fr auto; }
   .area-split { grid-template-columns: minmax(300px, 2fr) 3fr; }
   .area-map { order: 0; position: sticky; top: calc(var(--bar) + 16px); align-self: start; }

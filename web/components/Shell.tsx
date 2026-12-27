@@ -18,6 +18,10 @@ export function useLang(): Ctx {
   return c;
 }
 
+const AUTHOR = {
+  name: "Carlos De Manuel", site: "https://carlosdmv7.github.io/personal-portfolio/",
+  code: "https://github.com/carlosdmv7/spanish-housing-radar",
+};
 const TABS = [
   ["explore", ""], ["areas", "areas/"], ["saved", "saved/"], ["how", "how/"],
 ] as const;
@@ -61,8 +65,13 @@ export function Shell({ lang, children }: { lang: Lang; children: ReactNode }) {
 }
 
 export function Footer() {
-  const { t } = useLang();
-  return <footer className="foot">{t.footer}</footer>;
+  const { lang, t } = useLang();
+  return (
+    <footer className="foot">
+      <p>{t.by} <a href={AUTHOR.site}>{AUTHOR.name}</a> · <a href={AUTHOR.code}>{t.how.links.code}</a> · <Link href={`/${lang}/costs/`}>{t.costs.title}</Link></p>
+      <p>{t.footer}</p>
+    </footer>
+  );
 }
 
 /** Runs the page once the data is in; says so plainly when it is not. */
