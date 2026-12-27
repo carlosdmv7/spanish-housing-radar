@@ -196,6 +196,8 @@ test("a bank discount counts what its products cost", async ({ page }) => {
   const cost = box.getByLabel("Seguro de vida: Cuesta al año");
   await cost.fill("900");
   await expect(box.locator(".notice")).toContainText("No compensa");
+  await expect(box.locator("tr", { hasText: "Seguro de vida" })).toContainText("pierde");
+  await expect(box.locator(".notice")).toContainText("Sin los que te hacen perder dinero");
   const cut = box.getByLabel("Seguro de vida: Baja el interés");
   await cut.fill("");
   await cut.pressSequentially("0.75");
@@ -257,12 +259,19 @@ test("towns can be compared and lead to their homes", async ({ page }) => {
   await expect(page.locator(".bar strong")).toHaveText("30 viviendas");
 });
 
-test("areas show how official prices have moved", async ({ page }) => {
+test("areas show how official prices have moved", async ({ page, isMobile }) => {
   await page.goto("es/areas/");
   await expect(page.locator(".trend h2")).toContainText("Cómo han cambiado");
   await expect(page.locator(".trend figcaption")).toHaveText("Cambio desde diciembre de 2021");
   await expect(page.locator(".lines-read")).toContainText("+48 %");
   await expect(page.locator(".trend")).toContainText("12,9 %");
+  // A tapped quarter stays after the finger lifts.
+  const chart = page.locator(".lines svg");
+  const read = page.locator(".lines-read");
+  await expect(read).toContainText("septiembre de 2026");
+  if (isMobile) await chart.tap({ position: { x: 120, y: 60 } });
+  else await chart.hover({ position: { x: 120, y: 60 } });
+  await expect(read).not.toContainText("septiembre de 2026");
 });
 
 test("the map draws without the basemap and picks an area", async ({ page, isMobile }) => {

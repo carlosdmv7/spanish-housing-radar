@@ -25,7 +25,7 @@ export function BuyOrRent({ price, plan, change, upkeep, suggested, rough }: Pro
   const [rent, setRent] = useState(suggested && Math.round(suggested / 10) * 10);
   const run = useMemo(() => (growthPct: number) =>
     buyOrRent(price, plan, { rent: rent ?? 0, upkeep, investPct: plan.investPct, growthPct }), [price, plan, rent, upkeep]);
-  const { years, from } = useMemo(() => run(plan.growthPct), [run, plan.growthPct]);
+  const { years, wins } = useMemo(() => run(plan.growthPct), [run, plan.growthPct]);
   const end = years[plan.stay - 1]!;
   const round = (n: number) => Math.round(n / 1000) * 1000;
   const eur = (n: number) => f.eur(round(n));
@@ -37,14 +37,14 @@ export function BuyOrRent({ price, plan, change, upkeep, suggested, rough }: Pro
       <h2>{r.title}</h2>
       <div className="two">
         <div>
-          {rent ? <p className="big"><strong>{from === undefined ? r.never : r.from(from)}</strong></p>
-            : <p className="notice">{r.noRent}</p>}
+          {rent ? <p className="big"><strong>{r.verdict(wins)}</strong></p>
+            : <p className="notice">{suggested === undefined && `${r.noRent} `}{r.typeRent}</p>}
           <label className="field">
             <small>{r.rent}</small>
             <input type="number" inputMode="numeric" placeholder="€" min={0} step={10} value={rent ?? ""}
               onChange={(e) => setRent(e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)))} />
           </label>
-          {suggested !== undefined && <p className="fine">{rough === undefined ? r.rentFrom : r.rentRough(f.one(rough * 100) + (lang === "es" ? " %" : "%"))}</p>}
+          {rent !== undefined && suggested !== undefined && <p className="fine">{rough === undefined ? r.rentFrom : r.rentRough(f.one(rough * 100) + (lang === "es" ? " %" : "%"))}</p>}
           <Slider label={r.stay} value={plan.stay} range={[1, HORIZON, 1]} shown={f.num(plan.stay)} onChange={(stay) => change({ stay })} />
           <Slider label={r.invest} value={plan.investPct} range={[0, 10, 0.5]} shown={percent(plan.investPct)} onChange={(investPct) => change({ investPct })} />
           <Slider label={r.growth} value={plan.growthPct} range={[-3, 8, 0.5]} shown={percent(plan.growthPct)} onChange={(growthPct) => change({ growthPct })} />
@@ -56,7 +56,7 @@ export function BuyOrRent({ price, plan, change, upkeep, suggested, rough }: Pro
             series={[{ name: r.buying, tone: "one", values: years.map((y) => y.buy) },
                      { name: r.renting, tone: "two", values: years.map((y) => y.rent) }]} />
           <ul className="fine">{[plan.growthPct - 1, plan.growthPct + 1].map((g) => (
-            <li key={g}>{r.ifGrowth(percent(g), run(g).from)}</li>
+            <li key={g}>{r.ifGrowth(percent(g), run(g).wins)}</li>
           ))}</ul>
         </div>}
       </div>

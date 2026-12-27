@@ -214,7 +214,10 @@ function Compare({ data }: { data: SiteData }) {
 function Trend({ points, market }: { points: TrendPoint[]; market: Meta["market"] }) {
   const { lang, t, f } = useLang();
   const change = points.map((p) => p.index / points[0]!.index - 1);
-  const signed = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${f.pct(v)}`;
+  const signed = (v: number) => {
+    const whole = Math.round(v * 100);
+    return `${whole < 0 ? "−" : whole > 0 ? "+" : ""}${f.pct(v)}`;
+  };
   // First quarters only: twenty quarters do not fit under the axis.
   const ticks = Object.fromEntries(points.flatMap((p, i) => (p.period.slice(5, 7) === "03" ? [[i, p.period.slice(0, 4)]] : [])));
   return (

@@ -149,6 +149,9 @@ export interface Outlook {
   growthPct: number;
 }
 
+/** First and last year, both included. */
+export type Stretch = [from: number, to: number];
+
 /**
  * What you would have at the end of each year if you bought, or if you rented and
  * invested the deposit, tax and fees instead. Both spend the same every month: whoever
@@ -174,9 +177,17 @@ export function buyOrRent(price: number, plan: Terms, o: Outlook) {
     upkeep *= growth;
     return { buy: value - debt + buyer, rent: renter };
   });
-  // The year buying takes the lead for good, not the first one it touches.
-  const behind = years.findLastIndex((x) => x.buy < x.rent);
-  return { years, from: behind + 1 < HORIZON ? behind + 2 : undefined };
+  // The last stretch in which buying is ahead. It can end: savings that grow faster
+  // than prices may overtake again after many years.
+  const to = years.findLastIndex((x) => x.buy >= x.rent);
+  const before = years.slice(0, to + 1).findLastIndex((x) => x.buy < x.rent);
+  return { years, wins: to < 0 ? undefined : [before + 2, to + 1] as Stretch };
+}
+
+/** What one product changes a month, given the others you have ticked. */
+export function worthOf(d: Discount, loan: number, plan: Pick<Terms, "rate" | "years">, all: Discount[]) {
+  const others = all.filter((x) => x.on && x.kind !== d.kind);
+  return discounted(loan, plan, [...others, d]).net - discounted(loan, plan, others).net;
 }
 
 /** What the bank's discounts take off the payment each month, less what they cost. */
