@@ -65,6 +65,22 @@ seeds:
       +column_types:
         ine_code: varchar
         rail_minutes: integer
+    official_rents:
+      +full_refresh: true
+      +column_types:
+        ine_code: varchar
+        year: integer
+        flats: integer
+        houses: integer
+        # Named, because a column that is empty in every sampled row is read as text.
+        flat_ppsqm: double
+        flat_ppsqm_p25: double
+        flat_ppsqm_p75: double
+        flat_eur: double
+        house_ppsqm: double
+        house_ppsqm_p25: double
+        house_ppsqm_p75: double
+        house_eur: double
     attribute_effects:
       +full_refresh: true
       +column_types:

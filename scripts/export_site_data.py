@@ -69,7 +69,13 @@ DISTRICTS_SQL = """
            max(net_income_per_household)                              as net_income_per_household,
            max(income_reference_year)                                 as income_year,
            coalesce(bool_or(low_sample_flag) filter (where operation_type = 'sale'), true)
-                                                                      as low_sample_flag
+                                                                      as low_sample_flag,
+           max(official_rent_year)                                    as official_rent_year,
+           max(official_rent_flats)                                   as official_rent_flats,
+           max(official_rent_flat_ppsqm)                              as official_rent_flat_ppsqm,
+           max(official_rent_flat_ppsqm_p25)                          as official_rent_flat_ppsqm_p25,
+           max(official_rent_flat_ppsqm_p75)                          as official_rent_flat_ppsqm_p75,
+           max(official_rent_flat_eur)                                as official_rent_flat_eur
     from main_gold.rpt_district_affordability
     where municipality = 'valència' and property_type = 'apartment' and district is not null
     group by district order by district

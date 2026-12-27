@@ -124,3 +124,62 @@ seeds:
           - relationships: {to: ref('ccaa_by_municipality'), field: municipality}
       - name: ine_code
         tests: [unique, not_null]
+
+  - name: official_rents
+    description: >
+      What tenants pay, from landlords' tax returns (SERPAVI, housing ministry),
+      2011 onwards, for every covered town and València's 19 districts. Written by
+      scripts/fetch_official_rents.py once a year (ADR-0023).
+      Grain: one row per (ine_code, year).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [ine_code, year]
+    columns:
+      - name: ine_code
+        description: 5 digits for a town, 7 for a district.
+        tests: [not_null]
+      - name: year
+        description: The tax year the rents were declared for.
+        tests:
+          - not_null
+          - dbt_utils.accepted_range: {min_value: 2011, max_value: 2100}
+      - name: flats
+        description: Rented flats in the ministry's figures. Can be too few to publish a rent.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 200000}
+      - name: flat_ppsqm
+        description: Median monthly €/m² of flats already rented. Null when too few to publish.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 30}
+      - name: flat_ppsqm_p25
+        description: Lower quartile of the same.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 30}
+      - name: flat_ppsqm_p75
+        description: Upper quartile of the same.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 2, max_value: 40}
+      - name: flat_eur
+        description: Median monthly rent of flats, whole euros.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 150, max_value: 3000}
+      - name: houses
+        description: Rented houses in the ministry's figures. Can be too few to publish a rent.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 200000}
+      - name: house_ppsqm
+        description: Median monthly €/m² of houses already rented. Null when too few to publish.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 30}
+      - name: house_ppsqm_p25
+        description: Lower quartile of the same.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 30}
+      - name: house_ppsqm_p75
+        description: Upper quartile of the same.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 2, max_value: 40}
+      - name: house_eur
+        description: Median monthly rent of houses, whole euros.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 150, max_value: 3000}
