@@ -313,12 +313,19 @@ INE_MUNICIPALITY_CODES: dict[str, str] = {
 }
 
 
-def ine_town_codes() -> set[str]:
-    """Every town we hold listings for, whose *municipal* income we also keep."""
+def covered_towns() -> dict[str, str]:
+    """INE code → name of every town we hold listings for, València included."""
     path = Path(__file__).parent.parent / "transform" / "seeds" / "town_context.csv"
     with path.open(encoding="utf-8") as fh:
-        return {r["ine_code"] for r in csv.DictReader(fh)}
+        return {r["ine_code"]: r["municipality"] for r in csv.DictReader(fh)}
+
+
+def ine_town_codes() -> set[str]:
+    """Every town we hold listings for, whose *municipal* income we also keep."""
+    return set(covered_towns())
 
 
 APPRAISALS_RAW_TABLE: str = "raw.mivau_appraisals"
+HOME_SALES_RAW_TABLE: str = "raw.mivau_home_sales"
+POPULATION_RAW_TABLE: str = "raw.ine_population"
 INE_TIMEOUT_SECONDS: int = int(os.getenv("INE_TIMEOUT_SECONDS", "30"))

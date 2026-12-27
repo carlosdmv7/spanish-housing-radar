@@ -44,6 +44,31 @@ def test_barrio_without_an_outline_falls_back_to_the_town():
     assert site.area_id("paterna", "russafa", {"russafa"}) == "paterna"
 
 
+# Keys the areas page reads and shows only when present (ADR-0023). `towns` is a
+# `select *`, so there the names come from the gold model itself.
+RENTS = {"official_rent_year", *(f"official_rent_flat{s}" for s in
+                                 ("s", "_ppsqm", "_ppsqm_p25", "_ppsqm_p75", "_eur"))}
+TOWN_KEYS = RENTS | {k.replace("flat", "house") for k in RENTS} | {
+    "population", "population_year", "population_change_5y_pct",
+    "homes_sold_12m", "homes_sold_period", "homes_sold_per_1000",
+    "flat_p25_ppsqm", "flat_p75_ppsqm", "house_p25_ppsqm", "house_p75_ppsqm",
+    "house_low_sample_flag", "house_years_of_household_income"}
+
+
+def test_the_town_and_district_keys_the_web_app_was_promised():
+    gold = site.ROOT / "transform" / "models" / "3_gold" / "rpt_town_profile.sql"
+    names = set(re.findall(r"(?:as |\.)(\w+)", gold.read_text(encoding="utf-8")))
+    assert names >= TOWN_KEYS
+    assert set(re.findall(r" as (\w+)", site.DISTRICTS_SQL)) >= RENTS
+
+
+def test_an_unpublished_figure_leaves_no_key():
+    row = {"municipality": "gátova", "official_rent_flats": 3, "official_rent_flat_eur": None,
+           "homes_sold_period": date(2026, 9, 30), "house_low_sample_flag": True}
+    assert site.clean(row) == {"municipality": "gátova", "official_rent_flats": 3,
+                               "homes_sold_period": "2026-09-30", "house_low_sample_flag": True}
+
+
 load_dotenv(site.ROOT / ".env")
 TOKEN = os.environ.get("MOTHERDUCK_TOKEN", "")
 
@@ -58,6 +83,10 @@ def test_the_live_warehouse_still_builds_every_file():
     assert all(needed <= home.keys() for home in out["listings"])
     assert {home["op"] for home in out["listings"]} == {"sale", "rent"}
     assert len(out["areas"]["towns"]) > 20 and len(out["areas"]["districts"]) > 10
+    assert all({"population", "homes_sold_12m", "official_rent_year"} <= town.keys()
+               for town in out["areas"]["towns"])
+    assert len(out["areas"]["districts"]) <= 19
+    assert all(d.keys() >= RENTS for d in out["areas"]["districts"])
     trend = out["areas"]["trend"]
     assert len(trend) > 8 and trend == sorted(trend, key=lambda p: p["period"])
     assert out["meta"]["market"] and out["meta"]["effects"]

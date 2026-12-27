@@ -335,7 +335,14 @@ models:
       - name: municipality
         tests: [not_null]
       - name: district
-        tests: [not_null]
+        description: In València, always one of its 19 official districts.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('ine_districts')
+              field: district
+              config:
+                where: "municipality = 'valència'"
       - name: operation_type
         tests:
           - not_null
@@ -402,12 +409,38 @@ models:
           - dbt_utils.accepted_range:
               min_value: 0
               max_value: 500
+      - name: official_rent_year
+        description: >
+          Tax year of the official rents below (ADR-0023). They describe the
+          district's flats whatever the row's property type, and are null outside
+          València. Contracts in force, so well below today's asking rents.
+      - name: official_rent_flats
+        description: Rented flats in the ministry's figures. Can be too few to publish a rent.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 200000}
+      - name: official_rent_flat_ppsqm
+        description: Median monthly €/m² of flats already rented. Null when too few to publish.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 30}
+      - name: official_rent_flat_ppsqm_p25
+        description: Lower quartile of the same.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 30}
+      - name: official_rent_flat_ppsqm_p75
+        description: Upper quartile of the same.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 2, max_value: 40}
+      - name: official_rent_flat_eur
+        description: Median monthly rent of flats, whole euros.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 150, max_value: 3000}
 
   - name: rpt_town_profile
     description: >
       One row per town the pipeline covers: asking prices, household income,
-      official appraisals, direct train and flood exposure (ADR-0017). Towns with
-      nothing for sale are kept.
+      official appraisals, direct train and flood exposure (ADR-0017), official
+      rents, population and homes sold (ADR-0023). Towns with nothing for sale are
+      kept.
     columns:
       - name: municipality
         tests: [unique, not_null]
@@ -429,3 +462,91 @@ models:
       - name: years_of_household_income
         tests:
           - dbt_utils.accepted_range: {min_value: 0, max_value: 100}
+      - name: flat_p25_ppsqm
+        description: Lower quartile of asking €/m² for flats. Null under min_listings_for_area_stat flats.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 200, max_value: 15000}
+      - name: flat_p75_ppsqm
+        description: Upper quartile, same rule.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 200, max_value: 15000}
+      - name: house_p25_ppsqm
+        description: Lower quartile of asking €/m² for houses. Null under min_listings_for_area_stat houses.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 200, max_value: 15000}
+      - name: house_p75_ppsqm
+        description: Upper quartile, same rule.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 200, max_value: 15000}
+      - name: house_low_sample_flag
+        description: low_sample_flag's rule, for houses.
+        tests: [not_null]
+      - name: house_years_of_household_income
+        description: Median asking price of a house over the town's net household income.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 100}
+      - name: official_rent_year
+        description: >
+          Tax year of the official rents: the latest edition for every town. They
+          are contracts in force, not what a new tenant is asked (ADR-0023).
+      - name: official_rent_flats
+        description: Rented flats in the ministry's figures. Can be too few to publish a rent.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 200000}
+      - name: official_rent_flat_ppsqm
+        description: Median monthly €/m² of flats already rented. Null when too few to publish.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 30}
+      - name: official_rent_flat_ppsqm_p25
+        description: Lower quartile of the same.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 30}
+      - name: official_rent_flat_ppsqm_p75
+        description: Upper quartile of the same.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 2, max_value: 40}
+      - name: official_rent_flat_eur
+        description: Median monthly rent of flats, whole euros.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 150, max_value: 3000}
+      - name: official_rent_houses
+        description: Rented houses in the ministry's figures. Can be too few to publish a rent.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 200000}
+      - name: official_rent_house_ppsqm
+        description: Median monthly €/m² of houses already rented. Null when too few to publish.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 30}
+      - name: official_rent_house_ppsqm_p25
+        description: Lower quartile of the same.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 1, max_value: 30}
+      - name: official_rent_house_ppsqm_p75
+        description: Upper quartile of the same.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 2, max_value: 40}
+      - name: official_rent_house_eur
+        description: Median monthly rent of houses, whole euros.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 150, max_value: 3000}
+      - name: population
+        description: Residents on 1 January of population_year.
+        tests: [not_null]
+      - name: population_year
+        tests: [not_null]
+      - name: population_change_5y_pct
+        description: Change against five years before, percent.
+        tests:
+          - dbt_utils.accepted_range: {min_value: -30, max_value: 60}
+      - name: homes_sold_12m
+        description: Homes sold in the last four published quarters, provisional one included.
+        tests:
+          - not_null
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 40000}
+      - name: homes_sold_period
+        description: The day the last of those quarters ends.
+        tests: [not_null]
+      - name: homes_sold_per_1000
+        description: homes_sold_12m per 1,000 residents.
+        tests:
+          - dbt_utils.accepted_range: {min_value: 0, max_value: 150}

@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 APPRAISALS_URL = "https://cdn.transportes.gob.es/estadistica/BoletinOnline2/35103500.xls"
 FIRST_YEAR = 2010
 _SHEET = re.compile(r"^T([1-4])A(\d{4})$")
-_QUARTER_END = {1: (3, 31), 2: (6, 30), 3: (9, 30), 4: (12, 31)}
+QUARTER_END = {1: (3, 31), 2: (6, 30), 3: (9, 30), 4: (12, 31)}
 
 
 def _number(cell: object) -> float | None:
@@ -40,7 +40,7 @@ def _number(cell: object) -> float | None:
     return float(cell) if isinstance(cell, int | float) and cell > 0 else None
 
 
-def _row(sheet: xlrd.sheet.Sheet, i: int) -> list[object]:
+def read_row(sheet: xlrd.sheet.Sheet, i: int) -> list[object]:
     """
     One row, with Excel error cells as None. xlrd hands back an error's internal
     code instead — six "#VALUE!" cells in T2A2013 arrive as the number 15, which
@@ -79,8 +79,8 @@ def fetch_appraisals(*, url: str = APPRAISALS_URL, timeout: int = 60) -> list[Ap
         m = _SHEET.match(sheet.name.strip())
         if not m or int(m[2]) < FIRST_YEAR:
             continue
-        period = date(int(m[2]), *_QUARTER_END[int(m[1])])
-        records += parse_sheet([_row(sheet, i) for i in range(sheet.nrows)], period)
+        period = date(int(m[2]), *QUARTER_END[int(m[1])])
+        records += parse_sheet([read_row(sheet, i) for i in range(sheet.nrows)], period)
     if records:
         logger.info("[appraisals] %d rows, latest quarter %s",
                     len(records), max(r.period_date for r in records))

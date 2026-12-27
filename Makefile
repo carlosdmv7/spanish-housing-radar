@@ -66,13 +66,21 @@ ingest-ine: ## Fetch the official INE house-price index → raw.ine_hpi (free, n
 ingest-ine-dry: ## Dry-run the INE feed — fetch + validate, no MotherDuck writes
 	$(PYTHON) -m extraction.run_ine --dry-run
 
-# Annual data, so this is not part of the scheduled pipeline and is run by hand
-# when INE publishes a new reference year. It had no target at all, which meant
-# the only way to load it was to remember the module path.
 .PHONY: ingest-appraisals
 ingest-appraisals: ## Fetch the ministry's appraisal values → raw.mivau_appraisals (free, quarterly)
 	$(PYTHON) -m extraction.run_appraisals
 
+.PHONY: ingest-home-sales
+ingest-home-sales: ## Fetch homes sold per town → raw.mivau_home_sales (free, quarterly)
+	$(PYTHON) -m extraction.run_home_sales
+
+.PHONY: ingest-population
+ingest-population: ## Fetch INE town population → raw.ine_population (free, annual)
+	$(PYTHON) -m extraction.run_population
+
+# Annual data, so this is not part of the scheduled pipeline and is run by hand
+# when INE publishes a new reference year. It had no target at all, which meant
+# the only way to load it was to remember the module path.
 .PHONY: ingest-ine-income
 ingest-ine-income: ## Fetch INE district household income → raw.ine_income (free, annual)
 	$(PYTHON) -m extraction.run_ine_income
@@ -110,9 +118,9 @@ transform-test: transform dbt-test ## dbt run + dbt test
 
 # Rebuilds every incremental from scratch EXCEPT bronze stg_idealista__listings,
 # which is marked full_refresh=false: it holds the only snapshot history (raw
-# upserts in place, ADR-0003). Needed after a change silver cannot pick up
-# incrementally — a new seed row, a new repair rule. Default target is dev,
-# which writes the same main_* tables the site is built from.
+# upserts in place, ADR-0003). Rarely needed: the silver listing models are plain
+# tables, so a normal build already applies a new seed row or repair rule.
+# Default target is dev, which writes the same main_* tables the site is built from.
 .PHONY: transform-full-refresh
 transform-full-refresh: ## Rebuild silver + gold from bronze (bronze history is protected)
 	$(DBT_RUN) build --project-dir transform --full-refresh

@@ -3,14 +3,10 @@
 -- a zero-row placeholder (raw.fotocasa_listings not populated yet). The UNION +
 -- cross-source dedup below is written so that the moment Fotocasa data lands, the
 -- same listing scraped from both portals collapses to one row (lowest price wins).
--- append_new_columns: see stg_idealista__listings — new columns must reach an
--- existing incremental table instead of being dropped by the default 'ignore'.
-{{ config(
-    materialized='incremental',
-    unique_key='snapshot_pk',
-    schema='silver',
-    on_schema_change='append_new_columns'
-) }}
+-- A full table, not incremental: the location repair below reads the barrios_es
+-- seed, and an incremental run applies a new alias only to rows scraped after it.
+-- Bronze keeps every snapshot, so rebuilding a few thousand rows loses nothing.
+{{ config(materialized='table', schema='silver') }}
 
 with idealista as (
     select * from {{ ref('stg_idealista__listings') }}
@@ -69,6 +65,15 @@ known_districts as (
     select distinct municipality, district as name from barrios where district is not null
 ),
 
+-- Cities whose official district list we hold. There, a district name that is not
+-- on the list is a barrio in a spelling the seed lacks: the title reads "Piso en
+-- Viver, 38, Sant Llorenç, València", the street takes the neighbourhood slot and
+-- the barrio lands in the district one. Left alone, "sant llorenç" became
+-- València's twentieth district, with one listing and no income.
+listed_cities as (
+    select distinct municipality from {{ ref('ine_districts') }}
+),
+
 seeded as (
     select
         s.*,
@@ -79,7 +84,9 @@ seeded as (
         coalesce(bn.lat,          bd.lat)          as seed_lat,
         coalesce(bn.lon,          bd.lon)          as seed_lon,
         coalesce(sc.seed_covers_city, false)       as seed_covers_city,
-        (kd.name is not null)                      as district_confirmed
+        (kd.name is not null)                      as district_confirmed,
+        (lc.municipality is not null and s.district is not null and kd.name is null)
+                                                   as district_is_a_barrio
     from all_sources s
     left join barrios bn
         on  s.municipality = bn.municipality and lower(trim(s.neighborhood)) = bn.alias
@@ -89,6 +96,8 @@ seeded as (
         on  s.municipality = sc.municipality
     left join known_districts kd
         on  s.municipality = kd.municipality and lower(trim(s.district))     = kd.name
+    left join listed_cities lc
+        on  s.municipality = lc.municipality
 ),
 
 located as (
@@ -133,13 +142,20 @@ normalised as (
         coalesce(s.lat, s.seed_lat)                      as lat,
         coalesce(s.lon, s.seed_lon)                      as lon,
         s.municipality,
-        coalesce(s.seed_district, s.district_scrubbed)   as district,
+        coalesce(
+            s.seed_district,
+            case when not s.district_is_a_barrio then s.district_scrubbed end
+        )                                                as district,
         -- A scrubbed-but-unrecognised name is kept, not discarded: it may well be
         -- a real barrio missing from the seed, and ADR-0005's rule is to show
         -- weak evidence flagged rather than hide it. What it does not get is the
         -- canonical flag -- and the scoring model benchmarks on canonical names
         -- only, so an unverified name can no longer manufacture a barrio grain.
-        coalesce(s.seed_neighborhood, s.nbhd_scrubbed)   as neighborhood,
+        coalesce(
+            s.seed_neighborhood,
+            case when s.district_is_a_barrio then s.district_scrubbed end,
+            s.nbhd_scrubbed
+        )                                                as neighborhood,
 
         -- Two different questions, deliberately kept apart.
         --
@@ -179,9 +195,6 @@ normalised as (
         s.dq_bad_size,
         s.dq_extreme_ppsqm
     from located s
-    {% if is_incremental() %}
-        where s._loaded_at > (select max(_loaded_at) from {{ this }})
-    {% endif %}
 ),
 
 -- Cross-source dedup: if the same physical listing is scraped from >1 portal in

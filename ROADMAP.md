@@ -10,7 +10,7 @@ forward.
 |---|---|
 | Data | ~1,560 current listings: València for sale and rent, 39 towns for sale. Refreshed on Mondays |
 | Score | Against the area, and against similar homes (size, condition, lift, garage) |
-| Towns | Price, income, appraisals, direct train and flood exposure |
+| Towns | Price, income, appraisals, official rents, homes sold, population, direct train and flood exposure |
 | Web app | Homes, a home, areas, shortlist. Static, phone-first, Spanish and English |
 | Alert | Written and tested; off until its three secrets exist |
 
@@ -20,7 +20,7 @@ forward.
 |---|---|---|---|
 | 1 | **Refit the attribute effects** in late February 2027 | Descriptions and floors only exist since mid-November. More rows may bring floor back, and "needs work" rests on 13 flats | `scripts/fit_attribute_effects.py`, then a reviewed PR |
 | 2 | **Notice when a home is gone or cheaper** | 95% of listings are seen once, because the scrape reads newest first. Price cuts are the best negotiating signal and are mostly missed | Spend part of the weekly credits re-reading a few homes; a credit decision |
-| 3 | **Rents in the towns** | Buying against renting uses a rough estimate there: València's rent-to-price ratio | About one page a week per area: 50–75 credits |
+| 3 | **Asking rents in the towns** | Official rents (ADR-0023) are contracts in force, about half of what a new tenant is asked, so buying against renting still needs an estimate there | About one page a week per area: 50–75 credits |
 | 4 | **Buses and driving time** | A town without a train reads "none", which undersells Bétera or Nàquera | Open bus timetables exist for part of the area |
 | 5 | **Listing-level flood zone** | A town average cannot clear a street | Impossible from search cards, which carry no address |
 | 6 | **Pipeline health page** | Coverage, blocked pages and credits by week are in `docs/status.json` history, not on a page | – |

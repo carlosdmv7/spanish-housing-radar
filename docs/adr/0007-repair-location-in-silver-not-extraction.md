@@ -1,6 +1,6 @@
 # ADR 0007 — Repair scraped locations in silver, and let evidence outrank the pattern
 
-**Status:** accepted
+**Status:** accepted · amended 2026-12-27 (see the end)
 
 ## Context
 ADR 0001 buys coverage by scraping search cards, which means the only location
@@ -87,3 +87,21 @@ the only one.
 - **Lower `min_comps_for_benchmark` so more barrios qualify.** Would turn a
   measured coverage weakness into a manufactured strength. ADR 0004 already
   rejects this and the measurement above is the reason it keeps being tempting.
+
+## Amendment (2026-12-27)
+Two holes in the above let five barrios pass as districts of València (23 on the
+site, for a city that has 19).
+
+- **The seed did not know the portal's spelling.** It says "Beteró" and "Playa de la
+  Malvarrosa"; the seed had the city's "betero" and "la malva-rosa". With a street in
+  the title, the barrio moves to the district slot, and an unknown name there was kept
+  as a district. Nine aliases were added. For a city whose official districts we hold
+  (`ine_districts`), any other name in that slot is now read as a barrio, never as a
+  district, and `assert_city_barrios_are_mapped` warns until the seed knows it.
+- **Point 2 was not true.** `int_listings_unioned`, `_current` and `_history` were
+  incremental, so a new seed row reached only later scrapes unless someone ran a full
+  refresh. They are plain tables now. Bronze still holds the snapshot history.
+
+The visible fault was the small part. Of the 119 listings that now have the right
+district, 10 had sat in an invented one; the other 109 name the same barrios with no
+street in the title, so they had no district and were scored against the whole city.
