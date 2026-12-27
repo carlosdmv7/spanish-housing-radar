@@ -7,9 +7,8 @@ Run at the end of every pipeline run, including failed ones:
 
 Why a committed file rather than a query:
 
-* `transform/target/run_results.json` is gitignored, so the deployed Streamlit
-  app can never read dbt's own artifact. This file is the distilled, committed
-  version of what it needs.
+* `transform/target/run_results.json` is gitignored, so nothing outside the
+  run can read dbt's own artifact. This file is its distilled, committed version.
 * A run that dies before `dbt build` leaves no artifact at all. Writing this
   under `if: always()` is what turns "the workflow went red" into a *recorded*
   fact with a timestamp, instead of something you only see by opening Actions.
@@ -19,8 +18,7 @@ Why a committed file rather than a query:
 Everything here degrades to `None` rather than to a plausible-looking zero.
 A status file that reports `dbt_tests_passed: 0` when it simply could not read
 the artifact is worse than one that admits it does not know: the first is a
-false red, the second is legible. The same rule the app's freshness header
-follows (`app/freshness.py`).
+false red, the second is legible.
 """
 from __future__ import annotations
 
@@ -53,7 +51,7 @@ except ImportError:  # pragma: no cover — dotenv is a dev dependency, absent o
 
 PROJECT_NAME = "spanish-housing-radar"
 
-# The app's contract table — the view the Streamlit app actually consumes, so
+# The app's contract table — the view the site is built from, so
 # its row count is the number that means "there is something to show".
 ROW_COUNT_SQL = "SELECT COUNT(*) FROM spanish_housing_radar.main_gold.rpt_opportunities"
 

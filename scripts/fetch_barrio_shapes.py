@@ -1,13 +1,13 @@
 """
-Fetch València's official barrio outlines for the Overview map.
+Fetch València's official barrio outlines for the web app's map.
 
     uv run python scripts/fetch_barrio_shapes.py
 
-Writes app/assets/valencia_barrios.geojson. The source is the city's own
+Writes geo/valencia_barrios.geojson. The source is the city's own
 Geoportal layer (88 barrios, already WGS84), found through the open-data
 catalogue at opendata.vlci.valencia.es, package `barris-barrios`. Run it again
 only if the city redraws a barrio; the shapes are static reference data, and
-they are committed so the app never depends on the Geoportal being up.
+they are committed so the site never depends on the Geoportal being up.
 
 Each outline is keyed by the barrio's canonical name in
 transform/seeds/barrios_es.csv — the name the warehouse groups on — so the app
@@ -31,7 +31,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 SEED = ROOT / "transform" / "seeds" / "barrios_es.csv"
-OUT = ROOT / "app" / "assets" / "valencia_barrios.geojson"
+OUT = ROOT / "geo" / "valencia_barrios.geojson"
 URL = ("https://geoportal.valencia.es/server/rest/services/OPENDATA/"
        "UrbanismoEInfraestructuras/MapServer/224/query"
        "?where=1=1&outFields=nombre,coddistrit&f=geojson")

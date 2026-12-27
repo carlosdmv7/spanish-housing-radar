@@ -24,9 +24,6 @@ transform/logs/
 # dbt writes here when invoked from repo root
 logs/
 
-# ── Streamlit ─────────────────────────────────────────────────────────────────
-.streamlit/secrets.toml
-
 # ── VSCode ────────────────────────────────────────────────────────────────────
 # launch.json, settings.json and extensions.json are all committed on purpose:
 # CONTRIBUTING links to extensions.json as the list VSCode offers to install on

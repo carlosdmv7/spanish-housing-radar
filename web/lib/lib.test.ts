@@ -18,7 +18,7 @@ const home = (over: Partial<Listing> = {}): Listing => ({
 });
 const TODAY = "2026-12-21";
 
-test.each(cases)("buying costs match the Python app: $price at $rate%, young=$young", ({ expect: want, ...plan }) => {
+test.each(cases)("buying costs match the worked answers: $price at $rate%, young=$young", ({ expect: want, ...plan }) => {
   const got = costOfBuying(plan.price, plan);
   expect(got.taxRate).toBe(want.taxRate);
   for (const k of ["tax", "fees", "cash", "monthly"] as const) expect(got[k]).toBeCloseTo(want[k], 1);

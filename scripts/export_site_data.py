@@ -27,7 +27,7 @@ import duckdb
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web" / "public" / "data"
-BARRIOS = ROOT / "app" / "assets" / "valencia_barrios.geojson"
+BARRIOS = ROOT / "geo" / "valencia_barrios.geojson"
 TOWNS = ROOT / "geo" / "towns.geojson"
 CITY = "valència"
 # Below this many rows something upstream broke; keep the site's last good data.

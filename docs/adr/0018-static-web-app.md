@@ -1,6 +1,6 @@
 # ADR 0018 — A static web app for buyers, next to the Streamlit one
 
-**Status:** accepted · refines [ADR 0002](0002-warehouse-motherduck-medallion.md)
+**Status:** accepted · refines [ADR 0002](0002-warehouse-motherduck-medallion.md) · point 8 superseded by [ADR 0021](0021-one-app.md)
 
 ## Context
 Streamlit got the analysis in front of people quickly, but it caps the product. On a

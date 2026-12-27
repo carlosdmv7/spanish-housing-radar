@@ -5,7 +5,7 @@ models:
     description: >
       Final fact table combining current listings with hierarchical price
       benchmarks (neighbourhood → district → city) and opportunity scoring.
-      Grain: one row per listing_pk. Primary consumption layer for Streamlit/BI.
+      Grain: one row per listing_pk. Primary consumption layer.
     columns:
       - name: listing_pk
         tests:
@@ -113,7 +113,7 @@ models:
 
   - name: rpt_opportunities
     description: >
-      Reporting view over fct_listings_scored — the table the Streamlit app reads.
+      Reporting view over fct_listings_scored — the view the web app and the alert read.
       Same grain (one row per listing_pk); low-confidence rows are surfaced (not
       hidden) so the UI can flag them rather than silently dropping listings.
       The enforced contract freezes the schema the app depends on: renaming or
