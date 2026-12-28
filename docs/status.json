@@ -1,32 +1,48 @@
 {
   "project": "spanish-housing-radar",
-  "generated_at": "2026-12-21T08:48:49Z",
-  "last_ingest_at": "2026-12-21T08:48:20Z",
-  "rows_in_warehouse": 1570,
-  "dbt_tests_passed": 177,
-  "dbt_tests_warned": 0,
-  "dbt_tests_total": 177,
-  "last_run_conclusion": "success",
+  "generated_at": "2026-12-28T06:12:08Z",
+  "last_ingest_at": "2026-12-28T06:11:33Z",
+  "rows_in_warehouse": 1561,
+  "dbt_tests_passed": null,
+  "dbt_tests_warned": null,
+  "dbt_tests_total": null,
+  "last_run_conclusion": "failure",
   "scrape_coverage": "full",
   "scrape": {
-    "sale": {
-      "pages_requested": 4,
-      "pages_with_cards": 4,
-      "pages_blocked": 0,
-      "listings": 111,
-      "cards_out_of_area": 9,
-      "credits_spent": 230
-    },
     "rent": {
       "pages_requested": 1,
       "pages_with_cards": 1,
       "pages_blocked": 0,
       "listings": 30,
       "cards_out_of_area": 0,
-      "credits_spent": 40
+      "credits_spent": 1
+    },
+    "sale": {
+      "pages_requested": 6,
+      "pages_with_cards": 6,
+      "pages_blocked": 0,
+      "listings": 153,
+      "cards_out_of_area": 27,
+      "credits_spent": 80
     }
   },
   "scrape_targets": {
+    "valencia:rent": {
+      "pages_requested": 1,
+      "pages_with_cards": 1,
+      "pages_blocked": 0,
+      "listings": 30,
+      "cards_out_of_area": 0,
+      "credits_spent": 1
+    },
+    "horta-nord-camp-turia:sale": {
+      "pages_requested": 5,
+      "pages_with_cards": 5,
+      "pages_blocked": 0,
+      "listings": 123,
+      "cards_out_of_area": 27,
+      "credits_spent": 5
+    },
     "valencia:sale": {
       "pages_requested": 1,
       "pages_with_cards": 1,
@@ -34,22 +50,6 @@
       "listings": 30,
       "cards_out_of_area": 0,
       "credits_spent": 75
-    },
-    "valencia:rent": {
-      "pages_requested": 1,
-      "pages_with_cards": 1,
-      "pages_blocked": 0,
-      "listings": 30,
-      "cards_out_of_area": 0,
-      "credits_spent": 40
-    },
-    "horta-nord-camp-turia:sale": {
-      "pages_requested": 3,
-      "pages_with_cards": 3,
-      "pages_blocked": 0,
-      "listings": 81,
-      "cards_out_of_area": 9,
-      "credits_spent": 155
     }
   }
 }
