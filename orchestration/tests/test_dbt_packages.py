@@ -42,3 +42,19 @@ def test_giving_up_raises_and_leaves_no_mark(project):
     with patch(RUN, side_effect=results(2, 2)), pytest.raises(RuntimeError, match="could not"):
         ensure_packages(project, waits=(0,))
     assert not (project / "dbt_packages" / ".installed").exists()
+
+
+def test_the_mark_matches_the_files_as_committed(project):
+    """deps rewrites a lock that is behind; CI then checks out the old one again."""
+    lock = project / "package-lock.yml"
+    committed = lock.read_text()
+
+    def rewrite(*_, **__):
+        lock.write_text("sha1_hash: new\n")
+        return MagicMock(returncode=0)
+
+    with patch(RUN, side_effect=rewrite) as run:
+        ensure_packages(project)
+        lock.write_text(committed)
+        assert ensure_packages(project) is False
+        assert run.call_count == 1

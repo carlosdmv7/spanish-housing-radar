@@ -38,7 +38,10 @@ def _wanted(transform: Path) -> str:
 def ensure_packages(transform: Path = TRANSFORM_DIR, waits: tuple[int, ...] = WAITS) -> bool:
     """True if it had to download them. Raises when every attempt failed."""
     mark = transform / "dbt_packages" / ".installed"
-    if mark.exists() and mark.read_text() == _wanted(transform):
+    # Read before installing: deps rewrites a lock that is behind packages.yml, and
+    # a mark of the rewritten one would never match the files in the repository.
+    wanted = _wanted(transform)
+    if mark.exists() and mark.read_text() == wanted:
         print("dbt packages: already installed.")
         return False
     mark.unlink(missing_ok=True)
@@ -47,7 +50,7 @@ def ensure_packages(transform: Path = TRANSFORM_DIR, waits: tuple[int, ...] = WA
     for wait in (*waits, None):
         done = subprocess.run([DBT, "deps", "--project-dir", str(transform)], env=env, check=False)
         if done.returncode == 0:
-            mark.write_text(_wanted(transform))
+            mark.write_text(wanted)
             return True
         if wait is not None:
             print(f"dbt packages: download failed, trying again in {wait} s.", flush=True)
