@@ -24,6 +24,14 @@ def prefect_harness():
         yield
 
 
+@pytest.fixture(autouse=True)
+def packages(monkeypatch):
+    """Stubbed: with subprocess mocked, the real one would mark packages as installed."""
+    stub = MagicMock()
+    monkeypatch.setattr(pipeline_mod, "ensure_packages", stub)
+    return stub
+
+
 def _ok_result(*_args, **_kwargs):
     return MagicMock(returncode=0, stdout="", stderr="")
 
@@ -72,6 +80,13 @@ class TestPipeline:
         commands = [" ".join(call.args[0]) for call in mock_run.call_args_list]
         assert any(feed in c for c in commands)
         assert any(" build " in f" {c} " for c in commands)
+
+    @patch("orchestration.flows.pipeline.subprocess.run", side_effect=_ok_result)
+    def test_no_packages_means_no_credits_spent(self, mock_run, packages):
+        packages.side_effect = RuntimeError("could not be downloaded")
+        with pytest.raises(RuntimeError, match="could not"):
+            run_pipeline(scrape=True)
+        mock_run.assert_not_called()
 
     @patch("orchestration.flows.pipeline.subprocess.run", side_effect=_ok_result)
     def test_dbt_target_is_passed_through(self, mock_run):

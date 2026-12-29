@@ -60,8 +60,8 @@ jobs:
                 threads: 4
           EOF
 
-      - name: dbt deps
-        run: uv run dbt deps --profiles-dir "$RUNNER_TEMP/dbt"
+      - name: dbt packages
+        uses: ./.github/actions/dbt-packages
 
       # Reads prod catalog metadata (read-only) so docs reflect the live schemas.
       - name: dbt docs generate

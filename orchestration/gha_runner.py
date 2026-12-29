@@ -12,6 +12,8 @@ it:
    its definition is always what is on main, and it needs no work pool.
 2. Ask Cloud whether any of its runs is due: the scheduled one, or one started
    by hand from the Prefect UI. None: exit in seconds.
+   With REBUILD=true it adds one first, without scraping: the way to publish
+   adverts that were read by a run whose build then failed.
 3. Otherwise start a Runner for a single pass, which executes the due runs and
    waits for them, then read back how each ended. A run that did not complete
    fails the job, so GitHub still emails about it, and the workflow's status
@@ -76,6 +78,8 @@ async def serve_once() -> int:
     )
 
     async with get_client() as client:
+        if os.environ.get("REBUILD", "").lower() == "true":
+            await client.create_flow_run_from_deployment(deployment_id, parameters={"scrape": False})
         due = await client.get_scheduled_flow_runs_for_deployments(
             [deployment_id], scheduled_before=datetime.now(UTC) + PREFETCH
         )

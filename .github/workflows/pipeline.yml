@@ -16,7 +16,12 @@ name: Pipeline
 on:
   schedule:
     - cron: "13 * * * *"  # hourly, off the hour: shared cron slots are congested
-  workflow_dispatch: {}   # run whatever is due now, e.g. right after a UI "Run"
+  workflow_dispatch:      # run whatever is due now, e.g. right after a UI "Run"
+    inputs:
+      rebuild:
+        description: Rebuild and publish from the adverts already read (no scraping, no credits)
+        type: boolean
+        default: false
 
 concurrency:
   group: pipeline
@@ -43,12 +48,20 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      # The flow prepares dbt itself (profile + deps), so a run needs nothing
+      # Every hour, so Monday's run finds the packages in the cache. A failure here
+      # is not final: the flow tries again itself, before it spends any credits.
+      - name: dbt packages
+        uses: ./.github/actions/dbt-packages
+        continue-on-error: true
+        timeout-minutes: 12
+
+      # The flow prepares dbt itself (profile + packages), so a run needs nothing
       # else from this job. SCRAPE_* bound what one run may spend.
       - name: Run what Prefect has due
         id: serve
         run: uv run python -m orchestration.gha_runner
         env:
+          REBUILD: ${{ inputs.rebuild || false }}
           PREFECT_API_KEY: ${{ secrets.PREFECT_API_KEY }}
           PREFECT_API_URL: ${{ secrets.PREFECT_API_URL }}
           MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
