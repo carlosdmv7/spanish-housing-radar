@@ -13,13 +13,13 @@ const GEOMORPHOLOGICAL = 10;
 
 /** Our names where the Catastro's differ by more than accents. */
 const TOWNS: Record<string, string> = {
-  alboraia: "ALBORAIA/ALBORAYA", "benisanó": "BENISSANO", moncada: "MONTCADA/MONCADA", "puçol": "PUÇOL",
+  alboraia: "ALBORAIA/ALBORAYA", "benisanó": "BENISSANO", moncada: "MONTCADA/MONCADA",
 };
 
 export interface Street { type: string; name: string }
 /** `ref` is the 14 characters that name a plot. */
 export interface Plot { ref: string; number: string }
-export interface Unit { ref: string; stair?: string; floor?: string; door?: string; home: boolean; sqm: number; year?: number }
+export interface Unit { ref: string; stair?: string; floor?: string; door?: string; home: boolean; use: string; sqm: number; year?: number }
 export interface Certificate { ref: string; letter: string; until: string; url: string }
 /** Hazard level 1 (worst) to 6, or "land" when only the shape of the land warns. */
 export type Flood = { level?: number; land: boolean };
@@ -32,7 +32,9 @@ async function ask(url: string, params: Record<string, string>): Promise<Respons
   return r;
 }
 
-const plain = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toUpperCase().replace(/’/g, "'").replace(/\s+/g, " ").trim();
+const bare = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "");
+/** As the Catastro writes: no accents, but Ñ and Ç are letters of their own. */
+const plain = (s: string) => s.normalize("NFC").toUpperCase().replace(/[^ÑÇ]/gu, bare).replace(/’/g, "'").replace(/\s+/g, " ").trim();
 export const catastroTown = (town: string) => TOWNS[town] ?? plain(town);
 
 /** Codes for "nothing matches": an answer, not a failure. */
@@ -52,22 +54,32 @@ async function catastro<T extends Answer>(service: string, params: Record<string
 }
 
 /** "Calle de Colón" → "COLON": the register keeps the kind of street apart, and finds by part of the name. */
-const KIND = /^(?:CALLE|CARRER|CL|C|AVENIDA|AVINGUDA|AVDA|AV|PLAZA|PLACA|PZA|PL|CAMINO|CAMI|PASEO|PASSEIG|CARRETERA|CTRA|TRAVESIA|TRAVESSIA)(?:[./]\s*|\s+)(?:(?:DE LA|DE LES|DE LOS|DELS|DEL|DE)\s+)?(?=\S)/;
+const KIND = /^(?:CALLE|CARRER|CL|C|AVENIDA|AVINGUDA|AVDA|AV|PLAZA|PLACA|PZA|PL|CAMINO|CAMI|PASEO|PASSEIG|CARRETERA|CTRA|TRAVESIA|TRAVESSIA)(?:[./]\s*|\s+)(?:(?:DE LA|DE LES|DE LOS|DELS|DEL|DE)\s+(?!L')|(?:DE )?L'|D')?(?=\S)/;
 export const streetName = (typed: string) => plain(typed).replace(KIND, "");
 
-const REFERENCE = /^[0-9A-Z]{14}(?:[0-9A-Z]{6})?$/;
-/** A cadastral reference typed instead of a street. Always has digits; no street does without spaces. */
+const REFERENCE = /^\d{5}[0-9A-Z]{9}(?:[0-9A-Z]{6})?$/;
+/** A cadastral reference typed instead of a street. It starts with five digits at least; "Calle 25 de Abril" does not. */
 export function asReference(typed: string): string | undefined {
-  const bare = typed.replace(/[\s-]/g, "").toUpperCase();
-  return REFERENCE.test(bare) && /\d{2}/.test(bare) ? bare : undefined;
+  const ref = typed.replace(/[\s-]/g, "").toUpperCase();
+  return REFERENCE.test(ref) ? ref : undefined;
+}
+
+async function streetsWith(town: string, name: string): Promise<Street[]> {
+  const a = await catastro<Answer & { callejero?: { calle: { dir: { tv: string; nv: string } }[] } }>("ObtenerCallejero",
+    { Provincia: "VALENCIA", Municipio: catastroTown(town), TipoVia: "", NomVia: name });
+  return (a.callejero?.calle ?? []).map((c) => ({ type: c.dir.tv, name: c.dir.nv }));
 }
 
 export async function findStreets(town: string, typed: string): Promise<Street[]> {
   const name = streetName(typed);
-  const a = await catastro<Answer & { callejero?: { calle: { dir: { tv: string; nv: string } }[] } }>("ObtenerCallejero",
-    { Provincia: "VALENCIA", Municipio: catastroTown(town), TipoVia: "", NomVia: name });
-  const all = (a.callejero?.calle ?? []).map((c) => ({ type: c.dir.tv, name: c.dir.nv }));
-  const exact = all.filter((s) => plain(s.name) === name);
+  let all = await streetsWith(town, name);
+  if (all.length === 0) {
+    // "Ibanez" is not "Ibañez" to the register: ask for the longest piece without the doubtful letter.
+    const piece = name.split(/[NÑCÇ]/).map((x) => x.trim()).sort((x, y) => y.length - x.length)[0]!;
+    if (piece !== name && piece.length >= 3)
+      all = (await streetsWith(town, piece)).filter((s) => bare(s.name).includes(bare(name)));
+  }
+  const exact = all.filter((s) => bare(s.name) === bare(name));
   return exact.length ? exact : all;
 }
 
@@ -94,7 +106,7 @@ const unit = ({ rc, dt, debi }: RawUnit): Unit => {
   const at = `${loint?.es}${loint?.pt}${loint?.pu}` === "TODOS" ? undefined : loint;
   return {
     ref: rc.pc1 + rc.pc2 + rc.car + rc.cc1 + rc.cc2, stair: at?.es, floor: at?.pt, door: at?.pu,
-    home: debi?.luso === "Residencial", sqm: Number(debi?.sfc) || 0, year: Number(debi?.ant) || undefined,
+    home: debi?.luso === "Residencial", use: debi?.luso ?? "", sqm: Number(debi?.sfc) || 0, year: Number(debi?.ant) || undefined,
   };
 };
 
@@ -108,7 +120,7 @@ export async function unitsOf(plot: string): Promise<Unit[]> {
   return (a.lrcdnp?.rcdnp ?? []).map(unit);
 }
 
-/** Energy certificates registered since 2011, the latest of each home. */
+/** Energy certificates registered since 2011, the latest of each home. One for the whole building carries the plot's 14 characters. */
 export async function certificatesOf(plot: string): Promise<Certificate[]> {
   const filter = `<Filter xmlns="http://www.opengis.net/fes/2.0"><PropertyIsEqualTo><ValueReference>ref_parcela</ValueReference><Literal>${plot}</Literal></PropertyIsEqualTo></Filter>`;
   const r = await ask(CERTIFICATES, {

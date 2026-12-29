@@ -247,10 +247,13 @@ async function registers(page: Page, { flood = [] as number[], down = false } = 
     if (url.pathname.endsWith("ObtenerCallejero")) return r.fulfill({ json: { a: { callejero: { calle: ["CL", "PZ"].map((tv) => ({ dir: { tv, nv: "MAJOR" } })) } } } });
     if (url.pathname.endsWith("ObtenerNumerero")) return r.fulfill({ json: { a: url.searchParams.get("Numero") === "4" ? { nump: [{ pc, num: { pnp: "4" } }] }
       : { nump: [{ pc, num: { pnp: "4" } }], lerr: { err: [{ cod: "43" }] } } } });
-    return r.fulfill({ json: { a: { lrcdnp: { rcdnp: [unit("0001", "01", "01", "62"), unit("0002", "02", "01", "96"), unit("0003", "02", "02", "120")] } } } });
+    return r.fulfill({ json: { a: { lrcdnp: { rcdnp: [unit("0001", "01", "01", "62"), unit("0002", "02", "01", "96"), unit("0003", "02", "02", "120"),
+      { ...unit("0004", "00", "01", "88"), debi: { luso: "Comercial", sfc: "88", ant: "1970" } }] } } } });
   });
   await page.route("https://terramapas.icv.gva.es/**", (r) => (down ? r.abort() : r.fulfill({ json: { features: [
-    { properties: { cer_concalificacion: "E", validohasta: "01/03/2099", ref_referencia: "0000001YJ0000A0002AB", url_castellano: "https://example.test/e" } }] } })));
+    { properties: { cer_concalificacion: "E", validohasta: "01/03/2099", ref_referencia: "0000001YJ0000A0002AB", url_castellano: "https://example.test/e" } },
+    { properties: { cer_concalificacion: "A", validohasta: "01/03/2099", ref_referencia: "0000001YJ0000A0004AB", url_castellano: "" } },
+    { properties: { cer_concalificacion: "G", validohasta: "01/03/2099", ref_referencia: "0000001YJ0000A", url_castellano: "" } }] } })));
   await page.route("https://carto.icv.gva.es/**", (r) => (down ? r.abort() : r.fulfill({ json: { results: flood.map((layerId) => ({ layerId })) } })));
 }
 const check = (page: Page) => page.locator(".check-home");
@@ -296,6 +299,23 @@ test("a cadastral reference needs neither town nor number", async ({ page }) => 
   await check(page).getByRole("button", { name: "Check" }).click();
   await expect(check(page).locator("tr.own")).toContainText("120 m²");
   await expect(check(page)).toContainText("Not in a zone");
+  await expect(check(page)).toContainText("E × 1, G × 1");
+  await expect(check(page)).toContainText("One G does not say which home it is for");
+  await expect(check(page).locator("tbody td", { hasText: "until 2099" })).toHaveCount(1);
+  await expect(check(page)).not.toContainText("A × 1");
+});
+
+test("a shop sold as a home is said to be a shop, and a mistyped reference finds nothing", async ({ page }) => {
+  await registers(page);
+  await page.goto("en/flat/?id=1000");
+  const box = check(page).getByLabel("Street, or cadastral reference");
+  await box.fill("0000001YJ0000A0004AB");
+  await check(page).getByRole("button", { name: "Check" }).click();
+  await expect(check(page)).toContainText("not have this one as a home, but as “Comercial” (88 m²)");
+  await expect(check(page)).not.toContainText("The size fits");
+  await box.fill("0000001YJ0000A0009ZZ");
+  await check(page).getByRole("button", { name: "Check" }).click();
+  await expect(check(page)).toContainText("nothing at that number or reference");
 });
 
 test("the questions are copied in Spanish, ready to send", async ({ page, context }) => {

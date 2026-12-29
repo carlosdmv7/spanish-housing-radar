@@ -290,13 +290,20 @@ describe("public registers", () => {
     rc: rc(car), dt: { locs: { lous: { lourb: { loint: { es, pt, pu } } } } }, debi: { luso: "Residencial", sfc, ant: "1970" },
   });
 
-  test.each([["Calle Colón", "COLON"], ["C/ de la Paz", "PAZ"], ["Avda. del Puerto", "PUERTO"], ["Clavel", "CLAVEL"], ["Plata", "PLATA"], ["carrer d’Ausiàs March", "D'AUSIAS MARCH"], ["Camino", "CAMINO"]])(
+  test.each([["Calle Colón", "COLON"], ["C/ de la Paz", "PAZ"], ["Avda. del Puerto", "PUERTO"], ["Clavel", "CLAVEL"], ["Plata", "PLATA"], ["carrer d’Ausiàs March", "AUSIAS MARCH"], ["Carrer de l'Alcalde Reig", "ALCALDE REIG"], ["Avenida Blasco Ibáñez", "BLASCO IBAÑEZ"], ["Plaza de España", "ESPAÑA"], ["Camino", "CAMINO"]])(
     "%s is looked up as %s", (typed, want) => expect(streetName(typed)).toBe(want));
   test("a cadastral reference is told from a street", () => {
     expect(asReference("6843303 YJ2764D 0002 EP")).toBe("6843303YJ2764D0002EP");
     expect(asReference("6843303yj2764d")).toBe("6843303YJ2764D");
     expect(asReference("Calle Dolores Marqués")).toBeUndefined();
     expect(asReference("Constitucional")).toBeUndefined();
+    expect(asReference("Calle 25 de Abril")).toBeUndefined();
+  });
+  test("a street typed without its ñ is still found", async () => {
+    const none = { r: { lerr: { err: [{ cod: "10" }] } } };
+    const asked = answers(none, { r: { callejero: { calle: ["ESPAÑA", "ESPADA", "COLONIA ESPAÑOLA"].map((nv) => ({ dir: { tv: "PZ", nv } })) } } });
+    expect(await findStreets("valència", "Plaza Espana")).toEqual([{ type: "PZ", name: "ESPAÑA" }]);
+    expect(asked.map((u) => u.searchParams.get("NomVia"))).toEqual(["ESPANA", "ESPA"]);
   });
   test("the exact street wins over the ones that contain its name", async () => {
     const calle = ["MAJOR", "MONTMAJOR"].map((nv) => ({ dir: { tv: "CL", nv } }));
@@ -307,8 +314,8 @@ describe("public registers", () => {
   });
   test("no match is an answer, and any other error is not", async () => {
     answers({ r: { lerr: { err: [{ cod: "10" }] } } }, { r: { lerr: [{ cod: "99" }] } });
-    expect(await findStreets("paterna", "nope")).toEqual([]);
-    await expect(findStreets("paterna", "nope")).rejects.toThrow();
+    expect(await findStreets("paterna", "xyz")).toEqual([]);
+    await expect(findStreets("paterna", "xyz")).rejects.toThrow();
   });
   test("a missing number offers its neighbours, each plot once", async () => {
     const pc = { pc1: "0000001", pc2: "YJ0000A" };
@@ -318,7 +325,7 @@ describe("public registers", () => {
   test("a building and a lone house arrive in different shapes", async () => {
     const lone = raw("0001", "T", "OD", "OS", "180");
     answers({ r: { lrcdnp: { rcdnp: [raw("0001", "1", "01", "02", "82")] } } }, { r: { bico: { bi: { idbi: { rc: lone.rc }, dt: lone.dt, debi: lone.debi } } } });
-    expect(await unitsOf("x")).toEqual([{ ref: "0000001YJ0000A0001AB", stair: "1", floor: "01", door: "02", home: true, sqm: 82, year: 1970 }]);
+    expect(await unitsOf("x")).toEqual([{ ref: "0000001YJ0000A0001AB", stair: "1", floor: "01", door: "02", home: true, use: "Residencial", sqm: 82, year: 1970 }]);
     expect(await unitsOf("x")).toMatchObject([{ sqm: 180, floor: undefined, door: undefined }]);
   });
   test("only the latest certificate of each home counts, and only web links are kept", async () => {

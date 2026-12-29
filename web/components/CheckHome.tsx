@@ -46,7 +46,8 @@ export function CheckHome({ town, sqm, floor }: { town?: string; sqm?: number; f
     // The building is the answer; without the other two it is still worth showing.
     const [units, certificates, flood] = await Promise.allSettled([unitsOf(plot), certificatesOf(plot), floodAt(plot)]);
     if (units.status === "rejected") throw units.reason;
-    if (units.value.length === 0) return { at: "problem", why: "noNumber" };
+    // A mistyped ending must not quietly show the neighbours.
+    if (units.value.length === 0 || (own && !units.value.some((u) => u.ref === own))) return { at: "problem", why: "noNumber" };
     return { at: "found", building: { name, own, units: units.value,
       certificates: certificates.status === "fulfilled" ? certificates.value : undefined,
       flood: flood.status === "fulfilled" ? flood.value : undefined } };
@@ -110,17 +111,21 @@ function Found({ b, sqm, floor }: { b: Building; sqm?: number; floor?: number })
   const { t, f } = useLang();
   const c = t.check;
   const homes = b.units.filter((u) => u.home);
-  const own = homes.find((u) => u.ref === b.own);
+  const own = b.units.find((u) => u.ref === b.own);
   const floors = [...new Set(homes.map((u) => u.floor ?? ""))].sort((x, y) => (floorNumber(x) ?? 99) - (floorNumber(y) ?? 99));
-  const [at, setAt] = useState(own?.floor ?? (floor === undefined ? undefined : floors.find((x) => floorNumber(x) === floor)) ?? "all");
+  const [at, setAt] = useState((own?.home ? own.floor ?? "" : undefined) ?? (floor === undefined ? undefined : floors.find((x) => floorNumber(x) === floor)) ?? "all");
   const shown = homes.filter((u) => at === "all" || (u.floor ?? "") === at);
   const stairs = new Set(homes.map((u) => u.stair)).size > 1;
-  const byHome = new Map(b.certificates?.map((x) => [x.ref, x]));
+  // The ones of shops and garages say nothing about the homes.
+  const certificates = b.certificates?.filter((x) => !b.units.some((u) => u.ref === x.ref && !u.home));
+  // Filed under the plot: the building, or a home nobody named. Only a lone home can claim it.
+  const forPlot = certificates?.filter((x) => x.ref.length === 14) ?? [];
+  const certificateOf = (u: Unit) => certificates?.find((x) => x.ref === u.ref) ?? (homes.length === 1 ? forPlot[0] : undefined);
   const today = new Date().toISOString().slice(0, 10);
 
   const years = homes.flatMap((u) => u.year ?? []);
   const [first, last] = [Math.min(...years), Math.max(...years)];
-  const letters = [...(b.certificates ?? [])].map((x) => x.letter).sort();
+  const letters = (certificates ?? []).map((x) => x.letter).sort();
   const summary = [...new Set(letters)].map((x) => `${x} × ${letters.filter((y) => y === x).length}`).join(", ");
   const sizes = (own ? [own] : shown).map((u) => u.sqm).filter((n) => n > 0);
   const match = sqm !== undefined ? sizes.filter((n) => sizeFits(sqm, n)).sort((x, y) => Math.abs(x - sqm) - Math.abs(y - sqm))[0] : undefined;
@@ -128,6 +133,7 @@ function Found({ b, sqm, floor }: { b: Building; sqm?: number; floor?: number })
   return (
     <>
       <h3>{b.name}</h3>
+      {own && !own.home && <p className="notice">{c.notAHome(own.use, f.num(own.sqm), homes.length === 0)}</p>}
       {homes.length === 0 ? <p className="notice">{c.noHomes}</p> : <>
         <dl className="pair facts-grid">
           {years.length > 0 && <div><dt>{c.built}</dt><dd>{first === last ? first : `${first}–${last}`}</dd>
@@ -136,11 +142,11 @@ function Found({ b, sqm, floor }: { b: Building; sqm?: number; floor?: number })
             <dd>{!b.flood ? c.unknown : b.flood.level ? c.floodLevel(b.flood.level) : b.flood.land ? c.floodLand : c.floodNone}</dd>
             <dd className="fine">{b.flood && (b.flood.level ? c.floodMeans[b.flood.level] : b.flood.land ? c.floodLandNote : c.floodNote)}{" "}
               <a href={FLOOD_MAP} target="_blank" rel="noreferrer">{t.areas.floodMap}</a></dd></div>
-          <div><dt>{c.energy}</dt><dd>{!b.certificates ? c.unknown : letters.length === 0 ? c.noCertificates : summary}</dd>
-            {b.certificates && <dd className="fine">{letters.length === 0 ? c.noCertificatesNote : c.energyNote}</dd>}</div>
+          <div><dt>{c.energy}</dt><dd>{!certificates ? c.unknown : letters.length === 0 ? c.noCertificates : summary}</dd>
+            {certificates && <dd className="fine">{letters.length === 0 ? c.noCertificatesNote : c.energyNote}{forPlot.length > 0 && homes.length > 1 && ` ${c.energyPlot(forPlot[0]!.letter)}`}</dd>}</div>
         </dl>
         {years.length > 0 && needsReport(first, new Date().getFullYear()) && <p className="notice">{c.report}</p>}
-        {sqm !== undefined && sizes.length > 0 && (match !== undefined
+        {sqm !== undefined && sizes.length > 0 && (!own || own.home) && (match !== undefined
           ? <p className="notice good">{c.sizeFits(f.num(sqm), f.num(match))}</p>
           : <p className="notice">{c.sizeOff(f.num(sqm), f.num(Math.min(...sizes)), f.num(Math.max(...sizes)))}</p>)}
         {floors.length > 1 && <label className="field short"><small>{c.floor}</small>
@@ -151,7 +157,7 @@ function Found({ b, sqm, floor }: { b: Building; sqm?: number; floor?: number })
         <div className="tall" tabIndex={0} role="region" aria-label={c.list}><table>
           <thead><tr><th>{c.home}</th><th>{c.sqm}</th><th>{c.energy}</th></tr></thead>
           <tbody>{shown.map((u) => {
-            const e = byHome.get(u.ref);
+            const e = certificateOf(u);
             return (
               <tr key={u.ref} className={u.ref === b.own ? "own" : ""}>
                 <th scope="row">{[stairs && u.stair && `${c.stair} ${u.stair}`, floorName(u.floor ?? "", c), u.door && `${c.door} ${u.door}`].filter(Boolean).join(", ")}</th>
