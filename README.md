@@ -55,9 +55,9 @@ English, needs no account, and every search is a link you can share.
 | Page | Question | What you get |
 |---|---|---|
 | **Homes** | What is well priced for what it is? | A list and a map that filter together. Each home says how far it is from *similar* homes, in words; the ones too cheap to believe are set apart. Your savings and income give a maximum price, without leaving your browser. |
-| **A home** | Where does that verdict come from? | The area's price, then what size, condition, lift and garage add or take away; similar homes; monthly payment, running costs, tax and savings needed; whether the bank's discounts are worth it; and from which year buying beats renting. |
+| **A home** | Where does that verdict come from? | The area's price, then what size, condition, lift and garage add or take away; similar homes; monthly payment, running costs, tax and savings needed; whether the bank's discounts are worth it; and from which year buying beats renting. With the address, what the public registers say: age, registered size, energy certificate and flood risk. And the questions to ask before paying anything. |
 | **Areas** | Where should I look? | València and 39 towns compared on price, income, direct train, flood risk, the rents tenants actually pay, population growth and homes sold, with the official price index since 2021. |
-| **Cost calculator** | What would any price cost me? | Payment, savings, tax and fees for a home seen anywhere, not only here. |
+| **Cost calculator** | What would any price cost me? | Payment, savings, tax and fees for a home seen anywhere, not only here, with the same address check and questions. |
 | **Saved** | What did I think of that one? | Your shortlist with status, notes and price changes, kept only in your browser. |
 
 ![A home: the verdict, how it was worked out, and what buying it would cost](docs/img/web_home.png)
@@ -330,6 +330,7 @@ and the alternatives I rejected and why.
 | [0021](docs/adr/0021-one-app.md) | **One app**: the Streamlit version is retired once the web app covers what buyers used | No page to explore distributions; dbt docs and SQL are the way in |
 | [0022](docs/adr/0022-labels-that-follow-the-percentage.md) | The web app's **label, order and groups follow the percentage** it shows, not the score | Loses the score's correction for how varied an area is; a wide comparison is warned about in words instead |
 | [0023](docs/adr/0023-official-rents-sales-population.md) | **Rents tenants pay, homes sold and residents** per town, from official sources | Rents are contracts in force, about half of what a new tenant is asked |
+| [0024](docs/adr/0024-one-home-asked-from-the-browser.md) | **Public registers asked from the reader's browser**, one home per click, instead of in the pipeline | The reader must know the address; a change in those services shows up on the page, not in CI |
 
 ---
 
@@ -420,6 +421,8 @@ newest first) and one page each of València sale and rent: 7 pages, ~210 credit
 - [x] **Attribute-adjusted score** — size, condition, lift and garage (ADR-0016)
 - [x] **Town profiles** — trains, flood zones, income and appraisals (ADR-0017)
 - [x] **Official rents, homes sold and population** for every town (ADR-0023)
+- [x] **Check this home** — Catastro, energy certificates and flood risk by address, and the
+      agency's fee in the savings needed (ADR-0024)
 - [x] **Web app for buyers** — static, phone-first, Spanish and English (ADR-0018)
 - [x] **Weekly alert** on Telegram for new homes that match a search (ADR-0019)
 - [x] **One app** — buy or rent, bank discounts and the price trend moved to the web app, and the

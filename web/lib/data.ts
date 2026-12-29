@@ -13,6 +13,10 @@ async function get<T>(file: string): Promise<T> {
 
 let pending: Promise<SiteData> | undefined;
 
+/** The covered towns, without the adverts. */
+export const loadTowns = () => get<Pick<SiteData, "towns">>("areas.json")
+  .then((a) => a.towns.map((x) => x.municipality).sort((x, y) => x.localeCompare(y, "ca")));
+
 /** One download per visit, shared by every page. A failure can be retried. */
 function load(): Promise<SiteData> {
   pending ??= Promise.all([

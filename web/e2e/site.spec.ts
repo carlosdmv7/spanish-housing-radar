@@ -53,7 +53,7 @@ let errors: string[];
 test.beforeEach(async ({ page }) => {
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => { if (m.type() === "error" && !/openfreemap|ERR_FAILED/.test(m.text() + m.location().url)) errors.push(m.text()); });
+  page.on("console", (m) => { if (m.type() === "error" && !/openfreemap|icv\.gva|ERR_FAILED/.test(m.text() + m.location().url)) errors.push(m.text()); });
   await page.route("**/data/*", (r) => r.fulfill({ json: FILES[new URL(r.request().url()).pathname.split("/").at(-1)!] }));
   // The basemap is someone else's server: the site must work without it.
   await page.route("https://tiles.openfreemap.org/**", (r) => r.abort());
@@ -223,6 +223,110 @@ test("the costs of any home can be worked out from its price", async ({ page }) 
   await expect(page.locator(".costs")).toContainText("in interest");
   await expect(page.locator(".rent-or-buy .notice")).toHaveText("Type a rent to compare.");
   await expect(page.locator(".rent-or-buy").getByRole("slider")).toHaveCount(0);
+});
+
+test("the agency's fee joins the savings, for this home only", async ({ page }) => {
+  await page.goto("en/costs/?price=200000");
+  await expect(page.locator(".costs")).toContainText("about 3% plus VAT. Here that would be €7,260 more");
+  await page.getByRole("button", { name: "Add it" }).click();
+  await expect(page.locator(".costs")).toContainText("€67,460");
+  await expect(page.locator(".costs")).toContainText("+ €7,260 agency");
+  await page.reload();
+  await expect(page.locator(".costs")).toContainText("€60,200");
+});
+
+/** Invented answers in the registers' own shapes. */
+async function registers(page: Page, { flood = [] as number[], down = false } = {}) {
+  const unit = (car: string, pt: string, pu: string, sfc: string) => ({
+    rc: { pc1: "0000001", pc2: "YJ0000A", car, cc1: "A", cc2: "B" }, dt: { locs: { lous: { lourb: { loint: { es: "1", pt, pu } } } } },
+    debi: { luso: "Residencial", sfc, ant: "1970" } });
+  const pc = { pc1: "0000001", pc2: "YJ0000A" };
+  await page.route("https://ovc.catastro.meh.es/**", (r) => {
+    const url = new URL(r.request().url());
+    if (url.pathname.endsWith("Consulta_CPMRC")) return r.fulfill({ body: "<a><xcen>-0.4</xcen><ycen>39.5</ycen></a>" });
+    if (url.pathname.endsWith("ObtenerCallejero")) return r.fulfill({ json: { a: { callejero: { calle: ["CL", "PZ"].map((tv) => ({ dir: { tv, nv: "MAJOR" } })) } } } });
+    if (url.pathname.endsWith("ObtenerNumerero")) return r.fulfill({ json: { a: url.searchParams.get("Numero") === "4" ? { nump: [{ pc, num: { pnp: "4" } }] }
+      : { nump: [{ pc, num: { pnp: "4" } }], lerr: { err: [{ cod: "43" }] } } } });
+    return r.fulfill({ json: { a: { lrcdnp: { rcdnp: [unit("0001", "01", "01", "62"), unit("0002", "02", "01", "96"), unit("0003", "02", "02", "120"),
+      { ...unit("0004", "00", "01", "88"), debi: { luso: "Comercial", sfc: "88", ant: "1970" } }] } } } });
+  });
+  await page.route("https://terramapas.icv.gva.es/**", (r) => (down ? r.abort() : r.fulfill({ json: { features: [
+    { properties: { cer_concalificacion: "E", validohasta: "01/03/2099", ref_referencia: "0000001YJ0000A0002AB", url_castellano: "https://example.test/e" } },
+    { properties: { cer_concalificacion: "A", validohasta: "01/03/2099", ref_referencia: "0000001YJ0000A0004AB", url_castellano: "" } },
+    { properties: { cer_concalificacion: "G", validohasta: "01/03/2099", ref_referencia: "0000001YJ0000A", url_castellano: "" } }] } })));
+  await page.route("https://carto.icv.gva.es/**", (r) => (down ? r.abort() : r.fulfill({ json: { results: flood.map((layerId) => ({ layerId })) } })));
+}
+const check = (page: Page) => page.locator(".check-home");
+
+test("an address shows the building, starting on the advert's floor", async ({ page }) => {
+  await registers(page, { flood: [5] });
+  await page.goto("en/flat/?id=1000");
+  await check(page).getByLabel("Street, or cadastral reference").fill("Calle Major");
+  await check(page).getByLabel("Number").fill("4");
+  await check(page).getByRole("button", { name: "Check" }).click();
+  await check(page).getByRole("button", { name: "CL Major" }).click();
+  await expect(check(page).getByRole("heading", { level: 3 })).toHaveText("CL Major, 4");
+  await expect(check(page)).toContainText("1970");
+  await expect(check(page)).toContainText("Level 2 of 6");
+  await expect(check(page)).toContainText("evaluation report");
+  await expect(check(page)).toContainText("the advert says 90 m² and there is a home here with 96 m²");
+  await expect(check(page).locator("tbody tr")).toHaveCount(2);
+  await expect(check(page).getByRole("link", { name: "E", exact: true })).toHaveAttribute("href", "https://example.test/e");
+  await check(page).getByLabel("Floor").selectOption({ label: "Floor 1" });
+  await expect(check(page)).toContainText("the register says 62 m²");
+  expect(page.url()).not.toContain("ajor");
+});
+
+test("a number that does not exist offers its neighbours, and a register that is down does not hide the rest", async ({ page }) => {
+  await registers(page, { down: true });
+  await page.goto("es/costs/");
+  await check(page).getByLabel("Municipio").selectOption("paterna");
+  await check(page).getByLabel("Calle, o referencia catastral").fill("Major");
+  await check(page).getByLabel("Número").fill("5");
+  await check(page).getByRole("button", { name: "Comprobar" }).click();
+  await check(page).getByRole("button", { name: "PZ Major" }).click();
+  await expect(check(page)).toContainText("El número 5 no está en el registro");
+  await check(page).getByRole("button", { name: "4", exact: true }).click();
+  await expect(check(page).locator("tbody tr")).toHaveCount(3);
+  await expect(check(page).getByText("Sin respuesta")).toHaveCount(2);
+});
+
+test("a cadastral reference needs neither town nor number", async ({ page }) => {
+  await registers(page);
+  await page.goto("en/costs/");
+  await check(page).getByLabel("Street, or cadastral reference").fill("0000001YJ0000A0003AB");
+  await expect(check(page).getByLabel("Number")).toHaveCount(0);
+  await check(page).getByRole("button", { name: "Check" }).click();
+  await expect(check(page).locator("tr.own")).toContainText("120 m²");
+  await expect(check(page)).toContainText("Not in a zone");
+  await expect(check(page)).toContainText("E × 1, G × 1");
+  await expect(check(page)).toContainText("One G does not say which home it is for");
+  await expect(check(page).locator("tbody td", { hasText: "until 2099" })).toHaveCount(1);
+  await expect(check(page)).not.toContainText("A × 1");
+});
+
+test("a shop sold as a home is said to be a shop, and a mistyped reference finds nothing", async ({ page }) => {
+  await registers(page);
+  await page.goto("en/flat/?id=1000");
+  const box = check(page).getByLabel("Street, or cadastral reference");
+  await box.fill("0000001YJ0000A0004AB");
+  await check(page).getByRole("button", { name: "Check" }).click();
+  await expect(check(page)).toContainText("not have this one as a home, but as “Comercial” (88 m²)");
+  await expect(check(page)).not.toContainText("The size fits");
+  await box.fill("0000001YJ0000A0009ZZ");
+  await check(page).getByRole("button", { name: "Check" }).click();
+  await expect(check(page)).toContainText("nothing at that number or reference");
+});
+
+test("the questions are copied in Spanish, ready to send", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("en/flat/?id=1000");
+  await page.getByRole("button", { name: "Copy the questions in Spanish" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Hola,[^]*1\. ¿Cobráis honorarios[^]*8\. /);
+  await page.goto("en/flat/?id=1041");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator(".questions")).toHaveCount(0);
 });
 
 test("the city can be left out with one tap, and naming a town narrows it", async ({ page }) => {

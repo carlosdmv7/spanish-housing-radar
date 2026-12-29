@@ -16,6 +16,11 @@ const YOUNG = { rate: 6, upTo: 180_000, rateAbove: 8 };
 export const FEES = { notary: 900, registry: 525, agency: 350, appraisal: 425 };
 const FEES_TOTAL = Object.values(FEES).reduce((a, b) => a + b, 0);
 
+/** What an agency usually asks a buyer it charges, in % of the price, and the VAT on it (read 2026-12-29). */
+export const AGENCY = { usual: 3, vat: 21 };
+/** Its fee with VAT. It is not in the asking price, and the tax is not charged on it. */
+export const agencyFee = (price: number, pct: number) => (price * pct * (1 + AGENCY.vat / 100)) / 100;
+
 /**
  * Euros a month an owner pays on top of the loan. Rough national averages from
  * Idealista's and Fotocasa's cost guides (read 2026-12-25): community €105, property
@@ -64,6 +69,8 @@ export interface BuyingPlan {
   /** Yearly growth of house prices, rents and upkeep, in %. */
   growthPct: number;
   discounts: Discount[];
+  /** What this home's agency charges the buyer, in % before VAT. Never remembered: it is not the same in the next one. */
+  agencyPct?: number;
 }
 
 /** A cut in the interest rate in exchange for a product the bank sells you. */
@@ -90,7 +97,7 @@ export const DEFAULT_PLAN: BuyingPlan = {
   stay: 10, investPct: 7, growthPct: 2, discounts: DEFAULT_DISCOUNTS,
 };
 
-type Terms = Pick<BuyingPlan, "depositPct" | "years" | "rate" | "young">;
+type Terms = Pick<BuyingPlan, "depositPct" | "years" | "rate" | "young" | "agencyPct">;
 
 export function costOfBuying(price: number, plan: Terms) {
   const taxRate = transferTaxRate(price, plan.young);
@@ -98,9 +105,10 @@ export function costOfBuying(price: number, plan: Terms) {
   const deposit = (price * plan.depositPct) / 100;
   const loan = price - deposit;
   const monthly = monthlyPayment(loan, plan.rate, plan.years);
+  const agency = agencyFee(price, plan.agencyPct ?? 0);
   return {
-    taxRate, tax, fees: FEES_TOTAL, deposit, loan, monthly,
-    cash: deposit + tax + FEES_TOTAL,
+    taxRate, tax, fees: FEES_TOTAL, agency, deposit, loan, monthly,
+    cash: deposit + tax + FEES_TOTAL + agency,
     interest: monthly * plan.years * 12 - loan,
     incomeNeeded: monthly / MAX_INCOME_SHARE,
   };
@@ -118,7 +126,7 @@ export interface Budget {
 }
 
 /**
- * The dearest home you can buy: savings must cover tax, fees and what the bank does
+ * The dearest home you can buy: savings must cover tax, every fee and what the bank does
  * not lend, and the payment plus your other loans must stay under 35% of income.
  * The tax rate depends on the price, so each band is solved apart and the highest reached wins.
  */
@@ -129,9 +137,10 @@ export function budget(plan: BuyingPlan): Budget | undefined {
   const cash = savings - FEES_TOTAL;
   let best: Budget = { price: 0, limit: "savings", loan };
   for (const [from, to] of [[0, YOUNG.upTo], [YOUNG.upTo, UPPER.above], [UPPER.above, Infinity]] as const) {
-    const tax = transferTaxRate(Math.min(to, UPPER.above + 1), plan.young) / 100;
-    const bySavings = cash / (1 - plan.bankPct / 100 + tax);
-    const byIncome = (cash + loan) / (1 + tax);
+    // Tax and the agency's fee both grow with the price.
+    const extra = transferTaxRate(Math.min(to, UPPER.above + 1), plan.young) / 100 + agencyFee(1, plan.agencyPct ?? 0);
+    const bySavings = cash / (1 - plan.bankPct / 100 + extra);
+    const byIncome = (cash + loan) / (1 + extra);
     const price = Math.min(bySavings, byIncome, to);
     const limit = bySavings <= byIncome ? "savings" as const : "income" as const;
     if (price > from) best = { price, limit, loan };

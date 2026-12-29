@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import filterCases from "./filters.cases.json";
 import cases from "./finance.cases.json";
 import rentCases from "./rent.cases.json";
@@ -6,6 +6,7 @@ import { budget, buyOrRent, costOfBuying, DEFAULT_PLAN, depositFor, discounted, 
 import { DEFAULTS, parse, search, serialise, togglePlace } from "./filters";
 import { formatters, placeName } from "./format";
 import { decode } from "./saved";
+import { asReference, certificatesOf, findPlots, findStreets, floodAt, floorNumber, needsReport, sizeFits, streetName, unitsOf } from "./registers";
 import { quantileColour, RAMP } from "./scale";
 import type { Listing } from "./types";
 import { areaPrices, comparables, gap, gapPct, officialRent, rentEstimate, rentFromPrice, steps, tierOf, tooCheap } from "./verdict";
@@ -257,4 +258,92 @@ test("a corrupt watchlist reads as empty instead of breaking the page", () => {
   expect(decode("{oops")).toEqual({});
   expect(decode("[1,2]")).toEqual({});
   expect(decode(null)).toEqual({});
+});
+
+test("the agency's fee, with VAT, is money you need and not part of the loan or the tax", () => {
+  const without = costOfBuying(200_000, DEFAULT_PLAN), paid = costOfBuying(200_000, { ...DEFAULT_PLAN, agencyPct: 3 });
+  expect(paid.agency).toBeCloseTo(7_260);
+  expect(paid.cash - without.cash).toBeCloseTo(7_260);
+  expect([paid.tax, paid.loan, paid.monthly]).toEqual([without.tax, without.loan, without.monthly]);
+});
+test.each([{ savings: 60_000, income: 9_000 }, { savings: 150_000, income: 1_500 }])("a budget that pays the agency still adds up: %o", (mine) => {
+  const plan = { ...DEFAULT_PLAN, ...mine, agencyPct: 4 };
+  const b = budget(plan)!;
+  expect(b.price).toBeLessThan(budget({ ...plan, agencyPct: 0 })!.price);
+  const c = costOfBuying(b.price, { ...plan, depositPct: depositFor(b.price, plan, b) });
+  expect(c.cash).toBeCloseTo(mine.savings, 0);
+});
+
+describe("public registers", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answers = (...bodies: unknown[]) => {
+    const asked: URL[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(new URL(url));
+      const body = bodies.shift();
+      return new Response(typeof body === "string" ? body : JSON.stringify(body));
+    });
+    return asked;
+  };
+  const rc = (car: string) => ({ pc1: "0000001", pc2: "YJ0000A", car, cc1: "A", cc2: "B" });
+  const raw = (car: string, es: string, pt: string, pu: string, sfc: string) => ({
+    rc: rc(car), dt: { locs: { lous: { lourb: { loint: { es, pt, pu } } } } }, debi: { luso: "Residencial", sfc, ant: "1970" },
+  });
+
+  test.each([["Calle Colón", "COLON"], ["C/ de la Paz", "PAZ"], ["Avda. del Puerto", "PUERTO"], ["Clavel", "CLAVEL"], ["Plata", "PLATA"], ["carrer d’Ausiàs March", "AUSIAS MARCH"], ["Carrer de l'Alcalde Reig", "ALCALDE REIG"], ["Avenida Blasco Ibáñez", "BLASCO IBAÑEZ"], ["Plaza de España", "ESPAÑA"], ["Camino", "CAMINO"]])(
+    "%s is looked up as %s", (typed, want) => expect(streetName(typed)).toBe(want));
+  test("a cadastral reference is told from a street", () => {
+    expect(asReference("6843303 YJ2764D 0002 EP")).toBe("6843303YJ2764D0002EP");
+    expect(asReference("6843303yj2764d")).toBe("6843303YJ2764D");
+    expect(asReference("Calle Dolores Marqués")).toBeUndefined();
+    expect(asReference("Constitucional")).toBeUndefined();
+    expect(asReference("Calle 25 de Abril")).toBeUndefined();
+  });
+  test("a street typed without its ñ is still found", async () => {
+    const none = { r: { lerr: { err: [{ cod: "10" }] } } };
+    const asked = answers(none, { r: { callejero: { calle: ["ESPAÑA", "ESPADA", "COLONIA ESPAÑOLA"].map((nv) => ({ dir: { tv: "PZ", nv } })) } } });
+    expect(await findStreets("valència", "Plaza Espana")).toEqual([{ type: "PZ", name: "ESPAÑA" }]);
+    expect(asked.map((u) => u.searchParams.get("NomVia"))).toEqual(["ESPANA", "ESPA"]);
+  });
+  test("the exact street wins over the ones that contain its name", async () => {
+    const calle = ["MAJOR", "MONTMAJOR"].map((nv) => ({ dir: { tv: "CL", nv } }));
+    const asked = answers({ r: { callejero: { calle } } }, { r: { callejero: { calle } } });
+    expect(await findStreets("puçol", "Carrer Major")).toEqual([{ type: "CL", name: "MAJOR" }]);
+    expect(asked[0]!.searchParams.get("Municipio")).toBe("PUÇOL");
+    expect(await findStreets("puçol", "ajo")).toHaveLength(2);
+  });
+  test("no match is an answer, and any other error is not", async () => {
+    answers({ r: { lerr: { err: [{ cod: "10" }] } } }, { r: { lerr: [{ cod: "99" }] } });
+    expect(await findStreets("paterna", "xyz")).toEqual([]);
+    await expect(findStreets("paterna", "xyz")).rejects.toThrow();
+  });
+  test("a missing number offers its neighbours, each plot once", async () => {
+    const pc = { pc1: "0000001", pc2: "YJ0000A" };
+    answers({ r: { nump: [{ pc, num: { pnp: "15", plp: " " } }, { pc, num: { pnp: "15" } }], lerr: { err: [{ cod: "43" }] } } });
+    expect(await findPlots("paterna", { type: "CL", name: "MAJOR" }, "16")).toEqual({ near: true, plots: [{ ref: "0000001YJ0000A", number: "15" }] });
+  });
+  test("a building and a lone house arrive in different shapes", async () => {
+    const lone = raw("0001", "T", "OD", "OS", "180");
+    answers({ r: { lrcdnp: { rcdnp: [raw("0001", "1", "01", "02", "82")] } } }, { r: { bico: { bi: { idbi: { rc: lone.rc }, dt: lone.dt, debi: lone.debi } } } });
+    expect(await unitsOf("x")).toEqual([{ ref: "0000001YJ0000A0001AB", stair: "1", floor: "01", door: "02", home: true, use: "Residencial", sqm: 82, year: 1970 }]);
+    expect(await unitsOf("x")).toMatchObject([{ sqm: 180, floor: undefined, door: undefined }]);
+  });
+  test("only the latest certificate of each home counts, and only web links are kept", async () => {
+    const cert = (letter: string, until: string, url: string) => ({ properties: { cer_concalificacion: letter, validohasta: until, ref_referencia: "A", url_castellano: url } });
+    answers({ features: [cert("G", "01/03/2024", "https://x.test"), cert("D", "28/02/2034", "javascript:alert(1)")] });
+    expect(await certificatesOf("x")).toEqual([{ ref: "A", letter: "D", until: "2034-02-28", url: "" }]);
+  });
+  test("the worst flood level on the spot counts; the map's own errors are not 'no risk'", async () => {
+    const point = "<a><xcen>-0.4</xcen><ycen>39.5</ycen></a>";
+    answers(point, { results: [{ layerId: 9 }, { layerId: 4 }, { layerId: 10 }] }, point, { results: [] }, point, { error: { code: 500 } }, "<a/>");
+    expect(await floodAt("x")).toEqual({ level: 1, land: true });
+    expect(await floodAt("x")).toEqual({ level: undefined, land: false });
+    await expect(floodAt("x")).rejects.toThrow();
+    await expect(floodAt("x")).rejects.toThrow();
+  });
+  test("floors, sizes and ages are read the way people say them", () => {
+    expect(["00", "BJ", "01", "-1", "AT", undefined].map(floorNumber)).toEqual([0, 0, 1, -1, undefined, undefined]);
+    expect([sizeFits(80, 89), sizeFits(80, 93), sizeFits(80, 67)]).toEqual([true, false, false]);
+    expect([needsReport(1976, 2026), needsReport(1975, 2026)]).toEqual([false, true]);
+  });
 });
