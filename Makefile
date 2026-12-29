@@ -32,7 +32,7 @@ install: ## Sync the uv-managed venv (from uv.lock) + copy config templates
 
 .PHONY: dbt-deps
 dbt-deps: ## Install dbt packages (run once after install)
-	$(DBT) deps --project-dir transform
+	$(PYTHON) -m orchestration.dbt_packages
 
 # ── Extraction ─────────────────────────────────────────────────────────────────
 

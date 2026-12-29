@@ -12,6 +12,8 @@ it:
    its definition is always what is on main, and it needs no work pool.
 2. Ask Cloud whether any of its runs is due: the scheduled one, or one started
    by hand from the Prefect UI. None: exit in seconds.
+   With REBUILD=true it adds one first, without scraping: the way to publish
+   adverts that were read by a run whose build then failed.
 3. Otherwise start a Runner for a single pass, which executes the due runs and
    waits for them, then read back how each ended. A run that did not complete
    fails the job, so GitHub still emails about it, and the workflow's status
@@ -31,9 +33,10 @@ from pathlib import Path
 import sys
 from uuid import UUID
 
-from prefect.client.orchestration import get_client
-from prefect.client.schemas.objects import StateType
+from prefect.client.orchestration import PrefectClient, get_client
+from prefect.client.schemas.objects import FlowRun, StateType
 from prefect.runner import Runner
+from prefect.states import Scheduled
 
 from orchestration.flows.pipeline import run_pipeline
 
@@ -48,6 +51,23 @@ def set_output(**values: str) -> None:
     if path:
         with Path(path).open("a", encoding="utf-8") as fh:
             fh.writelines(f"{k}={v}\n" for k, v in values.items())
+
+
+async def due_runs(client: PrefectClient, deployment_id: UUID) -> list[FlowRun]:
+    return await client.get_scheduled_flow_runs_for_deployments(
+        [deployment_id], scheduled_before=datetime.now(UTC) + PREFETCH
+    )
+
+
+async def add_rebuild(client: PrefectClient, deployment_id: UUID) -> None:
+    """Add a run without scraping, ahead of any other. A pass takes the oldest due
+    run only, so a scraping run already waiting would go first and spend credits.
+    That one is left for the next hour."""
+    waiting = [r.next_scheduled_start_time for r in await due_runs(client, deployment_id)]
+    first = min([datetime.now(UTC), *(t for t in waiting if t)])
+    await client.create_flow_run_from_deployment(
+        deployment_id, parameters={"scrape": False}, state=Scheduled(scheduled_time=first - timedelta(seconds=1))
+    )
 
 
 async def serve_once() -> int:
@@ -76,9 +96,9 @@ async def serve_once() -> int:
     )
 
     async with get_client() as client:
-        due = await client.get_scheduled_flow_runs_for_deployments(
-            [deployment_id], scheduled_before=datetime.now(UTC) + PREFETCH
-        )
+        if os.environ.get("REBUILD", "").lower() == "true":
+            await add_rebuild(client, deployment_id)
+        due = await due_runs(client, deployment_id)
     if not due:
         print("Nothing due.")
         set_output(ran="false")
