@@ -11,10 +11,12 @@ import type { Listing, SiteData } from "@/lib/types";
 import { useSaved } from "@/lib/saved";
 import { BANDS, comparables, expectedPrice, isWide, officialRent, peers, rentEstimate, rentFromPrice, steps, tooCheap } from "@/lib/verdict";
 import { BuyOrRent } from "./BuyOrRent";
+import { CheckHome } from "./CheckHome";
 import { Costs } from "./Costs";
 import { facts, Flags, gapText, Gauge, Price, SaveButton, scopeName, verdictOf, where } from "./Home";
 import { Histogram } from "./Histogram";
 import { Icon } from "./Icon";
+import { Questions } from "./Questions";
 import { NotesForm } from "./Saved";
 import { ShareButton } from "./ShareButton";
 import { Footer, useLang, WithData } from "./Shell";
@@ -62,7 +64,8 @@ function Body({ l, data }: { l: Listing; data: SiteData }) {
   const town = data.towns.find((x) => x.municipality === l.town);
   // The costs and the buy-or-rent panels answer for the same loan and the same home.
   const [stored, change] = usePlan();
-  const plan = { ...stored, depositPct: Math.max(stored.depositPct, 100 - stored.bankPct) };
+  const [agencyPct, setAgency] = useState(0);
+  const plan = { ...stored, depositPct: Math.max(stored.depositPct, 100 - stored.bankPct), agencyPct };
   // Community fees belong to the building, so this one is not remembered.
   const [upkeep, setUpkeep] = useState(l.type === "house" ? UPKEEP.house : UPKEEP.flat);
   const rental = useMemo(() => rentEstimate(l, data.listings), [l, data]);
@@ -107,6 +110,7 @@ function Body({ l, data }: { l: Listing; data: SiteData }) {
         {!l.encumbrance && !isWide(l) && !tooCheap(l) && <p className="fine">{t.flat.bands(BANDS.some, BANDS.much)}</p>}
       </section>
       {town && <TownStrip town={town} />}
+      <CheckHome town={l.town} sqm={l.sqm} floor={l.floor} />
 
       <div className="cols">
         <div className="stack">
@@ -140,12 +144,13 @@ function Body({ l, data }: { l: Listing; data: SiteData }) {
         </section>
         {saved && <section className="panel"><h2>{t.flat.yourNotes}</h2><NotesForm id={l.id} saved={saved} /></section>}
         </div>
-        {!rent && <Costs price={l.price} {...{ plan, change, upkeep, setUpkeep }}
+        {!rent && <Costs price={l.price} {...{ plan, change, upkeep, setUpkeep, setAgency }}
           similar={l.encumbrance || !local ? undefined : Math.round(expectedPrice(l) / 1000) * 1000}
           rental={rental && { ...rental, where: placeName(rental.scope === "district" ? l.district! : l.town) }} />}
       </div>
       {!rent && !l.encumbrance && <BuyOrRent price={l.price} plan={plan} change={change} upkeep={upkeep}
         suggested={(rental ?? rough)?.monthly} rough={rough?.yearly} official={official} />}
+      {!rent && <Questions />}
 
       <p className={stale ? "notice" : "fine"}>{l.first_seen && t.flat.dates(f.date(l.first_seen), f.date(l.last_seen))}</p>
     </>

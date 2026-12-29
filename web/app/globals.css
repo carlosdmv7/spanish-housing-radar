@@ -199,6 +199,20 @@ dd { margin: 0; }
 .strip dd.fine { font: 400 .85rem/1.35 var(--font-body), sans-serif; letter-spacing: 0; max-width: 24ch; }
 .strip .alarm dd:first-of-type { color: var(--rust-900); }
 .price-field { max-width: 300px; }
+.check-home form { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.check-home .grow { flex: 1 1 220px; max-width: 440px; }
+.check-home .short { width: 120px; }
+.check-home dd { max-width: 34ch; }
+.facts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px 24px; }
+.facts-grid dd.fine { font: 400 .85rem/1.35 var(--font-body), sans-serif; letter-spacing: 0; }
+.facts-grid .alarm dd:first-of-type { color: var(--rust-900); }
+.tall { max-height: 360px; overflow-y: auto; max-width: 560px; }
+.tall thead th { position: sticky; top: 0; background: var(--white); }
+.tall .own > * { background: var(--teal-050); font-weight: 600; }
+.questions ol { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; max-width: 720px; }
+.questions li > * { display: block; }
+.questions [lang=es] { font-style: italic; }
+.questions .btn { justify-self: start; }
 table { border-collapse: collapse; width: 100%; }
 th { text-align: left; font-weight: 500; }
 td, thead th + th { text-align: right; }

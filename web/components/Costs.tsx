@@ -1,5 +1,5 @@
 "use client";
-import { budget, costOfBuying, depositFor, FEES, monthlyPayment, taxOn, type BuyingPlan } from "@/lib/finance";
+import { AGENCY, agencyFee, budget, costOfBuying, depositFor, FEES, monthlyPayment, taxOn, type BuyingPlan } from "@/lib/finance";
 import { floorTo1000, MoneyFields } from "./Budget";
 import { Discounts } from "./Discounts";
 import { useLang } from "./Shell";
@@ -14,13 +14,14 @@ interface Props {
   change: (patch: Partial<BuyingPlan>) => void;
   upkeep: number;
   setUpkeep: (v: number) => void;
+  setAgency: (pct: number) => void;
   /** What similar homes ask, when we know. The tax may be charged on it. */
   similar?: number;
   /** Renting one this size nearby, a month, and where that comes from. */
   rental?: { monthly: number; homes: number; where: string };
 }
 
-export function Costs({ price, plan, change, upkeep, setUpkeep, similar, rental }: Props) {
+export function Costs({ price, plan, change, upkeep, setUpkeep, setAgency, similar, rental }: Props) {
   const { lang, t, f } = useLang();
   const percent = lang === "es" ? " %" : "%";
   const least = 100 - plan.bankPct;
@@ -41,12 +42,16 @@ export function Costs({ price, plan, change, upkeep, setUpkeep, similar, rental 
         <div className="lead"><dt>{t.flat.monthly}</dt><dd>{eur(c.monthly)}</dd>
           <dd className="fine">{t.flat.upkeepNote(f.eur(upkeep), f.eur(Math.round(c.monthly) + upkeep))}</dd></div>
         <div className="lead"><dt>{t.flat.cash}</dt><dd>{eur(c.cash)}</dd>
-          <dd className="fine">{t.flat.cashNote(f.eur(c.deposit), f.eur(c.tax), f.num(c.taxRate), f.eur(c.fees))}</dd></div>
+          <dd className="fine">{t.flat.cashNote(f.eur(c.deposit), f.eur(c.tax), f.num(c.taxRate), f.eur(c.fees), c.agency ? f.eur(c.agency) : undefined)}</dd></div>
         <div><dt>{t.flat.income}</dt><dd>{f.eur(Math.round(c.incomeNeeded / 10) * 10)}</dd>
           <dd className="fine">{t.flat.incomeNote}</dd></div>
         {rental && <div><dt>{t.flat.rentInstead(rental.homes, rental.where)}</dt>
           <dd>{f.eur(Math.round(rental.monthly / 10) * 10)}<small>{t.perMonth}</small></dd></div>}
       </dl>
+      {plan.agencyPct ? <Slider label={t.flat.agency} value={plan.agencyPct} range={[0, 6, 0.5]}
+          shown={t.flat.agencyShown(`${f.one(plan.agencyPct)}${percent}`, eur(c.agency))} onChange={setAgency} />
+        : <p className="notice">{t.flat.agencyAsk(`${AGENCY.usual}${percent}`, eur(agencyFee(price, AGENCY.usual)))}{" "}
+          <button className="link inline" onClick={() => setAgency(AGENCY.usual)}>{t.flat.agencyAdd}</button></p>}
       {c.loan > 0 && <p className="fine">{t.flat.interest(f.eur(c.interest < 10_000 ? Math.round(c.interest / 100) * 100 : Math.round(c.interest / 1000) * 1000), f.num(plan.years))} {t.flat.stress(
         `${f.one(plan.rate + 1)}${percent}`, eur(monthlyPayment(c.loan, plan.rate + 1, plan.years)))}</p>}
       <details>
