@@ -1,0 +1,21 @@
+name: dbt packages
+description: >-
+  Restore transform/dbt_packages from the cache, and download it only when the
+  lock file changed. Run after `uv sync`.
+# Restore and save are apart so that a broken download is never cached. The
+# pipeline job runs every hour, which keeps the cache from expiring (7 days unused).
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: transform/dbt_packages
+        key: dbt-packages-${{ hashFiles('transform/packages.yml', 'transform/package-lock.yml') }}
+    - shell: bash
+      run: uv run --no-sync python -m orchestration.dbt_packages
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: transform/dbt_packages
+        key: ${{ steps.cache.outputs.cache-primary-key }}

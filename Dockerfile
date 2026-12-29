@@ -34,7 +34,7 @@ COPY orchestration/ orchestration/
 COPY transform/ transform/
 
 # dbt packages are resolved at build time so runs are fully offline-reproducible.
-RUN dbt deps --project-dir transform
+RUN python -m orchestration.dbt_packages
 
 # Non-root user — the pipeline needs no elevated permissions.
 RUN useradd --create-home pipeline && chown -R pipeline:pipeline /pipeline

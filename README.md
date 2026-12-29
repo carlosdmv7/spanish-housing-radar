@@ -156,7 +156,7 @@ flowchart LR
 | **Market context** | INE Tempus3 JSON API | Free, keyless feed of the official house-price index (IPV) — grounds asking prices against transaction-based reality; runs even while scraping is parked |
 | **Warehouse** | MotherDuck (DuckDB in the cloud) | Cheap, serverless, zero-ops analytical store |
 | **Transformation** | dbt Core (Medallion: bronze → silver → gold) | Tested, documented, lineage-tracked SQL models |
-| **Orchestration** | Prefect Cloud | `extract → dbt build` flow with task-level retries, deployed as `spanish-housing-radar-daily/refresh`: Prefect owns the weekly schedule, parameters and run history. The free tier has no hybrid work pools, so an hourly GitHub Actions job serves the deployment for one pass ([`gha_runner.py`](orchestration/gha_runner.py)) |
+| **Orchestration** | Prefect Cloud | `extract → dbt build` flow with task-level retries, deployed as `spanish-housing-radar-daily/refresh`: Prefect owns the weekly schedule, parameters and run history. The free tier has no hybrid work pools, so an hourly GitHub Actions job serves the deployment for one pass ([`gha_runner.py`](orchestration/gha_runner.py)). If a build fails after the adverts were read, `gh workflow run pipeline.yml -f rebuild=true` builds and publishes them without scraping again |
 | **CI/CD** | GitHub Actions | Ruff + pytest + `dbt build` against an isolated `ci_*` schema on every PR (`.github/workflows/ci.yml`) |
 | **Web app** | Next.js · TypeScript · MapLibre | Static site rebuilt with fresh data after every pipeline run; no server, no database (`web/`, [ADR-0018](docs/adr/0018-static-web-app.md)) |
 

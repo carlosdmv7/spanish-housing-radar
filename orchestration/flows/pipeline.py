@@ -30,6 +30,7 @@ from typing import TypeVar
 from dotenv import load_dotenv
 from prefect import flow, get_run_logger, task
 
+from orchestration.dbt_packages import ensure_packages
 from orchestration.status import SCRAPE_SUMMARY_PATH
 from shared.scrape_plan import (
     CREDITS_PER_PAGE,
@@ -168,6 +169,12 @@ def extract_listings(targets: list[ScrapeTarget] | None = None) -> list[dict]:
     return summaries
 
 
+@task(name="dbt-packages", log_prints=True)
+def dbt_packages() -> None:
+    """First of all, so a broken download stops the run before it spends credits."""
+    ensure_packages()
+
+
 @task(name="dbt-build", retries=1, retry_delay_seconds=10, log_prints=True)
 def dbt_build(target: str = "prod") -> None:
     """Run the medallion build (bronze → silver → gold) + dbt tests."""
@@ -185,7 +192,6 @@ def dbt_build(target: str = "prod") -> None:
     if not profile.exists():
         shutil.copy(TRANSFORM_DIR / "profiles.yml.example", profile)
     dbt_env = {"DBT_PROFILES_DIR": str(TRANSFORM_DIR)}
-    _run([DBT, "deps", "--project-dir", str(TRANSFORM_DIR)], cwd=PROJECT_ROOT, extra_env=dbt_env)
     _run(
         [DBT, "build", "--project-dir", str(TRANSFORM_DIR), "--target", target],
         cwd=PROJECT_ROOT,
@@ -209,6 +215,7 @@ def run_pipeline(dbt_target: str = "prod", scrape: bool | None = None) -> None:
     build keep the warehouse and the live app fresh instead of frozen.
     """
     logger = get_run_logger()
+    dbt_packages()
 
     # INE is a nice-to-have context feed — never let it block the rebuild.
     try:

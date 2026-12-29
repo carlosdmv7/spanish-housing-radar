@@ -102,8 +102,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      - name: dbt deps
-        run: uv run dbt deps --project-dir transform
+      - name: dbt packages
+        uses: ./.github/actions/dbt-packages
 
       # Freshness must run against the real warehouse, not the ci_* sandbox —
       # a source table's staleness is a property of production. Read-only, so
@@ -148,8 +148,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      - name: dbt deps
-        run: uv run dbt deps --project-dir transform
+      - name: dbt packages
+        uses: ./.github/actions/dbt-packages
 
       # CI writes to ci_bronze / ci_silver / ci_gold, never main_* — a broken
       # PR can never overwrite the tables the site is built from.
